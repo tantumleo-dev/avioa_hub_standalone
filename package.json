@@ -1,0 +1,29 @@
+﻿{
+    "name":  "avioa_hub_standalone",
+    "version":  "1.0.0",
+    "description":  "",
+    "main":  "index.js",
+    "scripts":  {
+                    "test":  "echo \"Error: no test specified\" \u0026\u0026 exit 1",
+                    "dev":  "vite",
+                    "build":  "tsc --noEmit \u0026\u0026 vite build"
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "devDependencies":  {
+                            "@types/node":  "^26.6.12",
+                            "@types/react":  "^19.3.4",
+                            "@types/react-dom":  "^19.3.0",
+                            "@vitejs/plugin-react":  "^6.4.0",
+                            "typescript":  "^7.1.2",
+                            "vite":  "^8.4.6"
+                        },
+    "dependencies":  {
+                         "react":  "^19.3.1",
+                         "react-dom":  "^19.3.1"
+                     },
+    "type":  "module"
+}

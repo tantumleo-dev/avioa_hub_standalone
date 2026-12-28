@@ -1,0 +1,71 @@
+﻿import type { GraphEdge, PreviewNode, RunStep } from '../types/orchestration';
+
+interface GraphViewProps {
+  nodes: PreviewNode[];
+  edges: GraphEdge[];
+  steps: RunStep[];
+}
+
+export function GraphView({ nodes, edges, steps }: GraphViewProps) {
+  const stepByAgent = new Map(steps.map((s) => [s.agentId, s]));
+
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2>Grafo de orquestación</h2>
+        <span className="muted">{nodes.length} nodos · {edges.length} aristas</span>
+      </div>
+
+      <div className="graph-grid">
+        {nodes.map((node, idx) => {
+          const lastStep = stepByAgent.get(node.agentId);
+          const effectiveStatus = lastStep?.status ?? node.status;
+
+          return (
+            <div key={node.id} className="node-wrap">
+              <article className={`node-card status-${effectiveStatus}`}>
+                <div className="node-top">
+                  <strong>{node.label}</strong>
+                  <span className="pill">{node.provider}</span>
+                </div>
+                <div className="node-meta">
+                  <span>rol: {node.role}</span>
+                  <span>riesgo: {node.riskLevel}</span>
+                </div>
+                <div className="node-flags">
+                  <span className={`badge ${node.killSwitchEnabled ? 'warn' : 'ok'}`}>
+                    killSwitch: {node.killSwitchEnabled ? 'ON' : 'OFF'}
+                  </span>
+                  <span className={`badge ${node.circuitOpen ? 'warn' : 'ok'}`}>
+                    circuit: {node.circuitOpen ? 'OPEN' : 'CLOSED'}
+                  </span>
+                </div>
+                {lastStep && (
+                  <div className="node-trace">
+                    <span>estado: <strong>{lastStep.status}</strong></span>
+                    {lastStep.reason && <span>motivo: {lastStep.reason}</span>}
+                    {typeof lastStep.retryAfterSeconds === 'number' && (
+                      <span>retry: {lastStep.retryAfterSeconds}s</span>
+                    )}
+                    <span>{lastStep.latencyMs} ms</span>
+                  </div>
+                )}
+              </article>
+              {idx < nodes.length - 1 && <div className="connector">→</div>}
+            </div>
+          );
+        })}
+      </div>
+
+      {edges.length > 0 && (
+        <div className="edges-list">
+          {edges.map((edge) => (
+            <span key={edge.id} className={`edge-chip edge-${edge.status}`}>
+              {edge.sourceNodeId} → {edge.targetNodeId} ({edge.kind}: {edge.status})
+            </span>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
