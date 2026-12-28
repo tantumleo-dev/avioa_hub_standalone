@@ -88,7 +88,8 @@ export default function App() {
 
   function applyRateLimitCooldown(err: unknown) {
     if (err instanceof HubApiError && err.statusCode === 429) {
-      const waitSec = err.retryAfterSec ?? 15;
+      const extErr = err as HubApiError & { retryAfterSec?: number; retryAfterMs?: number };
+      const waitSec = extErr.retryAfterSec ?? (typeof extErr.retryAfterMs === "number" ? Math.ceil(extErr.retryAfterMs / 1000) : 15);
       setCooldownUntil(Date.now() + waitSec * 1000);
     }
   }

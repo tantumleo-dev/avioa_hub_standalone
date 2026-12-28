@@ -725,3 +725,87 @@ html[data-theme="light"] .exec-roster-filters button[aria-pressed="true"] {
   color: #0f172a;
   font-weight: 600;
 }
+/* === Light theme polish v4 (exec-card-shell & stepper) === */
+html[data-theme="light"] .exec-card-shell {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .exec-subtitle {
+  color: #334155;
+}
+html[data-theme="light"] .exec-kpi {
+  background: #eef2f6;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .exec-step-card {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .exec-step-title {
+  color: #0f172a;
+}
+html[data-theme="light"] .exec-step-state {
+  color: #334155;
+}
+html[data-theme="light"] .exec-step-note {
+  color: #475569;
+}
+html[data-theme="light"] .exec-flow-line {
+  border-color: #94a3b8;
+}
+/* === Light theme polish v5 (status badge + svg labels) === */
+html[data-theme="light"] .exec-top-bar .badge,
+html[data-theme="light"] .exec-status-badge,
+html[data-theme="light"] .exec-badge,
+html[data-theme="light"] [class*="exec-"][class*="badge"],
+html[data-theme="light"] [class*="exec-"][class*="pill"] {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #78350f !important;
+}
+html[data-theme="light"] .iso-svg text,
+html[data-theme="light"] .iso-svg tspan {
+  fill: #0f172a;
+}
+html[data-theme="light"] .iso-svg .iso-node-label,
+html[data-theme="light"] .iso-svg [data-role="node-label"] {
+  fill: #f8fafc;
+}
+/* === Light theme polish v6 (results status pill) === */
+html[data-theme="light"] .exec-top-bar span,
+html[data-theme="light"] .exec-top-bar div[class*="status"],
+html[data-theme="light"] .exec-top-bar div[class*="badge"],
+html[data-theme="light"] .exec-top-bar div[class*="pill"],
+html[data-theme="light"] .exec-top-bar [data-tone],
+html[data-theme="light"] [class*="result"] [class*="pill"],
+html[data-theme="light"] [class*="result"] [class*="badge"] {
+  background: #fef3c7 !important;
+  background-color: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #78350f !important;
+  opacity: 1 !important;
+}
+/* === Light theme polish v7 (card-header status pills) === */
+html[data-theme="light"] .card-header .pill,
+html[data-theme="light"] .pill.status-partial,
+html[data-theme="light"] .pill.status-fallback {
+  background: #fef3c7 !important;
+  border-color: #ca8a04 !important;
+  color: #78350f !important;
+  opacity: 1 !important;
+}
+html[data-theme="light"] .pill.status-ok,
+html[data-theme="light"] .pill.status-success {
+  background: #dcfce7 !important;
+  border-color: #16a34a !important;
+  color: #14532d !important;
+}
+html[data-theme="light"] .pill.status-error,
+html[data-theme="light"] .pill.status-failed {
+  background: #fee2e2 !important;
+  border-color: #dc2626 !important;
+  color: #7f1d1d !important;
+}

@@ -80,6 +80,22 @@ function statusMeta(status: string): { color: string; label: string; summary: st
   }
 }
 
+function formatInspectorPreview(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        if (typeof parsed.summary === "string" && parsed.summary.trim()) {
+          return parsed.summary.trim();
+        }
+      }
+    } catch {
+      // Si no es JSON v?lido, devolver texto original
+    }
+  }
+  return trimmed.length > 220 ? `${trimmed.slice(0, 217)}...` : trimmed;
+}
 export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewProps) {
   const scene = useMemo(() => buildIsoScene(nodes, edges, steps), [nodes, edges, steps]);
   const [camera, setCamera] = useState<CameraState>({ x: 0, y: 0, zoom: 1 });
@@ -306,7 +322,7 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
                 </div>
               )}
               {selectedNode.step?.outputPreview && (
-                <p className="iso-preview">{selectedNode.step.outputPreview}</p>
+                <p className="iso-preview">{formatInspectorPreview(selectedNode.step.outputPreview)}</p>
               )}
             </div>
           ) : (

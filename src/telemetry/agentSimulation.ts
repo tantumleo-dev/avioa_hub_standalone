@@ -57,7 +57,7 @@ function summarizeActivityText(raw: string | undefined, fallback: string): strin
           return promptId ? `${summary} (perfil: ${promptId})` : summary;
         }
         if (mode || promptId) {
-          return `Ejecuci?n ${mode || "activa"} para ${promptId || "tramo."}.`;
+          return `Ejecución ${mode || "activa"} para ${promptId || "tramo."}.`;
         }
       }
     } catch {
@@ -159,7 +159,7 @@ export function enrichRunSteps(result: ExecRunResult | null): {
 
     return {
       ...step,
-      area: AREA_BY_AGENT[step.agentId] ?? step.role ?? "Operaci?n",
+      area: AREA_BY_AGENT[step.agentId] ?? step.role ?? "Operaci\u00f3n",
       currentActivity: activity,
       tokensIn: baseIn,
       tokensOut: baseOut,
@@ -232,8 +232,15 @@ export function buildFiftyAgentDirectory(
             : "pausa";
       list.push({
         id,
-        name: live.area,
-        area: cell,
+        name:
+          live.agentId === "router"
+            ? "Coordinaci\u00f3n y ruteo"
+            : live.agentId === "analyst"
+            ? "An\u00e1lisis y datos"
+            : live.agentId === "writer"
+            ? "Redacci\u00f3n ejecutiva"
+            : live.role || cell,
+        area: cell || live.area,
         status: mappedStatus,
         lastActivity: live.currentActivity,
         tokensUsed: live.tokensIn + live.tokensOut,
