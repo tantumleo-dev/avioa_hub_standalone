@@ -1,4 +1,4 @@
-import { Check, Copy } from "lucide-react";
+﻿import { Check, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -159,7 +159,7 @@ export function ExecutiveResultCard({
 
       {steps.length > 0 && (
         <div className="exec-stepper" key={result?.runId ?? "run"}>
-          {steps.map((step) => {
+          {steps.map((step, idx) => {
             const area = ROLE_LABELS[step.agentId] ?? step.role ?? step.agentId;
             const estado = STEP_STATUS_LABELS[step.status] ?? step.status;
             return (
@@ -167,6 +167,7 @@ export function ExecutiveResultCard({
                 key={step.stepId}
                 className="exec-step-card exec-reveal"
                 data-status={step.status}
+                style={{ '--step-index': idx } as React.CSSProperties}
               >
                 <div className="exec-step-title">{area}</div>
                 <div className="exec-step-state">{estado}</div>
@@ -210,3 +211,4 @@ export function ExecutiveResultCard({
     </section>
   );
 }
+

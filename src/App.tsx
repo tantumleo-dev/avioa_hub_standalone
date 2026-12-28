@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { createHubClient, HubApiError } from './api/hubClient';
 import { GraphView } from './components/GraphView';
 import { IsoSpacesView } from './isometric/IsoSpacesView';
@@ -278,6 +278,10 @@ export default function App() {
         </div>
       )}
 
+      {(running || loadingPreview) && (
+        <div className="avioa-run-bar" role="progressbar" aria-label="Ejecutando orquestación" />
+      )}
+
       {errorBanner && <div className="alert">{errorBanner}</div>}
             {cooldownSec > 0 && (
               <div className="alert muted">
@@ -285,20 +289,22 @@ export default function App() {
               </div>
             )}
 
-      {viewMode === 'iso' ? (
-        <IsoSpacesView
-          nodes={activeNodes}
-          edges={activeEdges}
-          steps={activeSteps}
-          runStatus={runResult?.status}
-        />
-      ) : (
-        <GraphView
-          nodes={activeNodes}
-          edges={activeEdges}
-          steps={activeSteps}
-        />
-      )}
+      <div key={viewMode} className="avioa-view-enter">
+        {viewMode === 'iso' ? (
+          <IsoSpacesView
+            nodes={activeNodes}
+            edges={activeEdges}
+            steps={activeSteps}
+            runStatus={runResult?.status}
+          />
+        ) : (
+          <GraphView
+            nodes={activeNodes}
+            edges={activeEdges}
+            steps={activeSteps}
+          />
+        )}
+      </div>
 
       <section className="grid-2 exec-grid">
         <form className="card exec-form" onSubmit={(e) => void handleRun(e)}>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+﻿import { useEffect, useMemo, useRef, useState } from "react";
 import type { DirectoryAgent, EnrichedAgentStep, TelemetrySummary } from "../telemetry/agentSimulation";
 import { answerAgentQuestion, buildFiftyAgentDirectory } from "../telemetry/agentSimulation";
 import type { ExecEdge } from "./ExecutiveResultCard";
@@ -141,7 +141,7 @@ export function AgentRosterDrawer({
       )}
 
       {open && (
-        <div className="exec-roster-grid">
+        <div className="exec-roster-grid avioa-drawer-enter">
           <div className="exec-roster-list">
             <div className="exec-roster-filters">
               <input
@@ -250,3 +250,4 @@ export function AgentRosterDrawer({
     </section>
   );
 }
+
