@@ -7,11 +7,13 @@ export interface IsoSpaceGroup {
   provider: ProviderName | 'guards';
   gridX: number;
   gridY: number;
+  labelOffsetY: number;
   nodes: IsoMappedNode[];
 }
 
 export interface IsoMappedNode {
   node: PreviewNode;
+  displayName: string;
   step?: RunStep;
   effectiveStatus: string;
   localX: number;
@@ -33,28 +35,38 @@ export interface IsoSceneModel {
 
 const SPACE_LAYOUT: Record<
   string,
-  { title: string; subtitle: string; provider: ProviderName | 'guards'; gridX: number; gridY: number }
+  {
+    title: string;
+    subtitle: string;
+    provider: ProviderName | 'guards';
+    gridX: number;
+    gridY: number;
+    labelOffsetY: number;
+  }
 > = {
   openai: {
-    title: 'Espacio · OpenAI',
-    subtitle: 'Enrutamiento y síntesis',
+    title: 'Recepción y coordinación',
+    subtitle: 'Entrada principal',
     provider: 'openai',
-    gridX: -2.2,
-    gridY: -1.1,
+    gridX: -1.75,
+    gridY: -1.05,
+    labelOffsetY: -92,
   },
   grok: {
-    title: 'Espacio · Grok',
-    subtitle: 'Análisis y failover',
+    title: 'Análisis y respaldo',
+    subtitle: 'Contingencia automática',
     provider: 'grok',
-    gridX: 2.2,
-    gridY: -1.1,
+    gridX: 1.85,
+    gridY: -0.85,
+    labelOffsetY: -92,
   },
   guards: {
-    title: 'Espacio · Guardrails',
-    subtitle: 'Riesgo y confirmación',
+    title: 'Control de riesgos',
+    subtitle: 'Aprobación previa',
     provider: 'guards',
     gridX: 0,
-    gridY: 1.65,
+    gridY: 1.4,
+    labelOffsetY: 96,
   },
 };
 
@@ -63,6 +75,55 @@ export function resolveSpaceKey(node: PreviewNode): keyof typeof SPACE_LAYOUT {
     return 'guards';
   }
   return node.provider === 'grok' ? 'grok' : 'openai';
+}
+
+export function getExecutiveNodeName(node: PreviewNode): string {
+  switch (node.agentId) {
+    case 'router':
+      return 'Coordinador';
+    case 'analyst':
+      return 'Analista';
+    case 'writer':
+      return 'Ejecutor';
+    default:
+      return node.label;
+  }
+}
+
+export function formatProviderLabel(provider: string): string {
+  switch (provider) {
+    case 'openai':
+      return 'Motor principal';
+    case 'grok':
+      return 'Motor de respaldo';
+    default:
+      return 'Equipo interno';
+  }
+}
+
+export function formatRiskLabel(riskLevel: string): string {
+  switch (riskLevel) {
+    case 'alto':
+      return 'Requiere aprobación';
+    case 'medio':
+      return 'Revisión moderada';
+    default:
+      return 'Solo consulta';
+  }
+}
+
+export function formatReasonLabel(reason?: string): string | null {
+  if (!reason) return null;
+  switch (reason) {
+    case 'rate_limit_cooldown':
+      return 'Se alcanzó el límite temporal de consultas.';
+    case 'high_risk_confirmation_required':
+      return 'Falta autorización para ejecutar acciones sensibles.';
+    case 'provider_failover':
+      return 'Se cambió automáticamente al motor de respaldo.';
+    default:
+      return 'El paso se detuvo o ajustó por una regla operativa.';
+  }
 }
 
 export function buildIsoScene(
@@ -80,10 +141,11 @@ export function buildIsoScene(
     const step = stepByAgent.get(node.agentId);
     const mapped: IsoMappedNode = {
       node,
+      displayName: getExecutiveNodeName(node),
       step,
       effectiveStatus: step?.status ?? node.status,
       localX: 0,
-      localY: list.length * 0.72,
+      localY: list.length * 0.68,
     };
     list.push(mapped);
     buckets.set(spaceKey, list);
@@ -102,6 +164,7 @@ export function buildIsoScene(
         provider: cfg.provider,
         gridX: cfg.gridX,
         gridY: cfg.gridY,
+        labelOffsetY: cfg.labelOffsetY,
         nodes: items,
       };
     })

@@ -1,0 +1,252 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { DirectoryAgent, EnrichedAgentStep, TelemetrySummary } from "../telemetry/agentSimulation";
+import { answerAgentQuestion, buildFiftyAgentDirectory } from "../telemetry/agentSimulation";
+import type { ExecEdge } from "./ExecutiveResultCard";
+import { Activity, Bot, ChevronDown, ChevronUp, Coins, Cpu, Search, Send, Sparkles , Check, Copy } from "lucide-react";
+
+const QUICK_QUESTIONS = [
+  "\u00bfQu\u00e9 hiciste en esta corrida?",
+  "\u00bfPor qu\u00e9 hubo respaldo o pausa?",
+  "\u00bfCu\u00e1ntos tokens consumiste?",
+];
+
+const STATUS_ORDER: Record<DirectoryAgent["status"], number> = {
+  activo: 0,
+  respaldo: 1,
+  pausa: 2,
+  espera: 3,
+};
+
+export function AgentRosterDrawer({
+  steps,
+  edges,
+  telemetry,
+  isReplaying,
+  replayCount,
+}: {
+  steps: EnrichedAgentStep[];
+  edges: ExecEdge[];
+  telemetry: TelemetrySummary;
+  isReplaying: boolean;
+  replayCount: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"todos" | DirectoryAgent["status"]>("todos");
+  const [selectedId, setSelectedId] = useState<string>("router");
+  const [question, setQuestion] = useState(QUICK_QUESTIONS[0]);
+  const [messages, setMessages] = useState<Array<{ role: "user" | "agent"; text: string }>>([]);
+  const [userPickedAgent, setUserPickedAgent] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  const directory = useMemo(() => buildFiftyAgentDirectory(steps, edges), [steps, edges]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return directory
+      .filter((a) => {
+        const matchesStatus = statusFilter === "todos" || a.status === statusFilter;
+        const matchesQuery =
+          !q ||
+          a.name.toLowerCase().includes(q) ||
+          a.area.toLowerCase().includes(q) ||
+          a.id.toLowerCase().includes(q);
+        return matchesStatus && matchesQuery;
+      })
+      .sort((a, b) => {
+        if (a.isLiveStep !== b.isLiveStep) return a.isLiveStep ? -1 : 1;
+        const orderDiff = STATUS_ORDER[a.status] - STATUS_ORDER[b.status];
+        if (orderDiff !== 0) return orderDiff;
+        return a.id.localeCompare(b.id);
+      });
+  }, [directory, query, statusFilter]);
+
+  const activeStepsKey = steps.map((s) => `${s.agentId}:${s.status}`).join("|");
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen(true);
+        window.requestAnimationFrame(() => searchInputRef.current?.focus());
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (userPickedAgent) return;
+    const firstLive = directory.find((a) => a.isLiveStep);
+    if (firstLive) {
+      setSelectedId(firstLive.id);
+    }
+  }, [activeStepsKey, directory, userPickedAgent]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [messages.length, selectedId]);
+
+  const liveAgentsCount = useMemo(() => directory.filter((a) => a.isLiveStep).length, [directory]);
+  const selectedAgent =
+    directory.find((a) => a.id === selectedId) ??
+    filtered.find((a) => a.isLiveStep) ??
+    filtered[0] ??
+    directory[0];
+
+  function ask(text: string) {
+    if (!selectedAgent || !text.trim()) return;
+    const reply = answerAgentQuestion(selectedAgent, text);
+    setMessages((prev) => [
+      ...prev.slice(-6),
+      { role: "user", text: text.trim() },
+      { role: "agent", text: reply },
+    ]);
+  }
+
+  return (
+    <section className="card exec-telemetry-panel" aria-label="Telemetr\u00eda y directorio de agentes">
+      <div className="exec-top-bar">
+        <div>
+          <h3 className="exec-title-icon"><Sparkles size={17} /> Consumo y actividad del equipo</h3>
+          <p className="muted">
+            {telemetry.source === "real" ? "Dato reportado" : "Estimado para demo"}
+            {" \u00b7 "}
+            {isReplaying
+              ? `Reproduciendo paso ${replayCount} de ${steps.length}`
+              : "Sincronizado con la \u00faltima corrida"}
+          </p>
+        </div>
+        <div className="exec-actions">
+          <span className="exec-kpi">Modo: {telemetry.source === "real" ? "Live" : "Simulación de guardia"}</span>
+          <span className="exec-kpi"><Activity size={13} /> Activos: {liveAgentsCount}</span>
+          <span className="exec-kpi"><Cpu size={13} /> Tokens: {telemetry.totalTokens.toLocaleString()}</span>
+          <span className="exec-kpi"><Coins size={13} /> Costo est.: ${telemetry.estimatedCostUsd.toFixed(4)}</span>
+        <div className="token-budget-wrap" aria-label="Presupuesto estimado de tokens" title={`Consumo: ${telemetry.totalTokens.toLocaleString()} / 12,000 tokens`}>
+          <div className="token-budget-meta"><span>Presupuesto demo</span><span>{telemetry.totalTokens.toLocaleString()} / 12,000</span></div>
+          <div className="token-budget-track">
+            <div className="token-budget-fill" style={{ width: `${Math.min(100, Math.round((telemetry.totalTokens / 12000) * 100))}%` }} />
+          </div>
+        </div>
+          <button type="button" className="secondary" onClick={() => setOpen((v) => !v)}>
+            {open ? <><ChevronUp size={15} /> Ocultar 50 agentes</> : <><Bot size={15} /> Ver 50 agentes <ChevronDown size={15} /></>}
+          </button>
+        </div>
+      </div>
+
+      {open && steps.length === 0 && (
+        <div className="exec-empty-run-banner">
+          Aún no hay una corrida reciente. Ejecuta un escenario arriba para ver qué agentes participaron y su consumo estimado.
+        </div>
+      )}
+
+      {open && (
+        <div className="exec-roster-grid">
+          <div className="exec-roster-list">
+            <div className="exec-roster-filters">
+              <input
+                placeholder={"Buscar agente o \u00e1rea..."}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as "todos" | DirectoryAgent["status"])}
+              >
+                <option value="todos">Todos (50)</option>
+                <option value="activo">Activos</option>
+                <option value="respaldo">Respaldo</option>
+                <option value="pausa">Pausa</option>
+                <option value="espera">En espera</option>
+              </select>
+        <div className="exec-filter-pills" role="group" aria-label="Filtrar agentes por estado">
+          <button type="button" className="exec-filter-pill" onClick={() => setQuery("")}>Todos</button>
+          <button type="button" className="exec-filter-pill" onClick={() => setQuery("activo")}>Activos</button>
+          <button type="button" className="exec-filter-pill" onClick={() => setQuery("espera")}>Espera</button>
+        </div>
+            </div>
+
+            <div className="exec-roster-items">
+              {filtered.map((agent) => (
+                <button
+                  key={agent.id}
+                  type="button"
+                  className={`exec-roster-item status-${agent.status} ${agent.id === selectedAgent?.id ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedId(agent.id);
+                    setUserPickedAgent(true);
+                    setMessages([]);
+                  }}
+                >
+                  <div className="exec-roster-title">
+                    <span className={`exec-dot dot-${agent.status}`} aria-hidden="true" />
+                    <strong>{agent.name}</strong>
+                  </div>
+                  <span>{agent.area} {"\u00b7"} {agent.status}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {selectedAgent && (
+            <div className="exec-agent-chat">
+              <div className="exec-agent-head">
+                <strong>{selectedAgent.name}</strong>
+                <span className="exec-kpi">
+                  {selectedAgent.area} {"\u00b7"} {selectedAgent.tokensUsed.toLocaleString()} tokens
+                </span>
+              </div>
+              <p className="exec-agent-activity">{selectedAgent.lastActivity}</p>
+
+              <div className="row wrap-gap">
+                {QUICK_QUESTIONS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      ask(q);
+                      setQuestion("");
+                    }}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+
+              <div className="exec-chat-log">
+                {messages.length === 0 && (
+                  <p className="exec-chat-empty">
+                    Elige una pregunta rápida o escribe abajo para consultar a este agente.
+                  </p>
+                )}
+                {messages.map((m, i) => (
+                  <div key={i} className={`exec-chat-msg ${m.role}`}>
+                    <strong>{m.role === "user" ? "T\u00fa" : selectedAgent.name}:</strong> {m.text}
+                  </div>
+                ))}
+                <div ref={chatEndRef} />
+              </div>
+
+              <form
+                className="row"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  ask(question);
+                  setQuestion("");
+                }}
+              >
+                <input
+                  placeholder={"Preg\u00fantale qu\u00e9 est\u00e1 haciendo..."}
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                />
+                <button type="submit" className="primary"><Send size={14} /> Consultar</button>
+              </form>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

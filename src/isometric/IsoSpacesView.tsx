@@ -1,6 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import type { GraphEdge, PreviewNode, RunStep } from '../types/orchestration';
-import { buildIsoScene, type IsoMappedNode } from './space-mapper';
+import {
+  buildIsoScene,
+  formatProviderLabel,
+  formatReasonLabel,
+  formatRiskLabel,
+  type IsoMappedNode,
+} from './space-mapper';
 
 interface IsoSpacesViewProps {
   nodes: PreviewNode[];
@@ -15,10 +21,10 @@ interface CameraState {
   zoom: number;
 }
 
-const TILE_W = 128;
-const TILE_H = 64;
-const ORIGIN_X = 540;
-const ORIGIN_Y = 190;
+const TILE_W = 144;
+const TILE_H = 72;
+const ORIGIN_X = 520;
+const ORIGIN_Y = 258;
 
 function projectIso(gx: number, gy: number, z = 0) {
   return {
@@ -36,21 +42,41 @@ function diamondPoints(cx: number, cy: number, w: number, h: number) {
   ].join(' ');
 }
 
-function statusColor(status: string) {
+function statusMeta(status: string): { color: string; label: string; summary: string } {
   switch (status) {
     case 'completed':
     case 'healthy':
-      return '#22c55e';
+      return {
+        color: '#22c55e',
+        label: 'Operativo',
+        summary: 'Funcionó con normalidad y completó su parte.',
+      };
     case 'fallback':
-      return '#38bdf8';
+      return {
+        color: '#38bdf8',
+        label: 'Respaldo',
+        summary: 'Se activó un equipo alternativo automáticamente.',
+      };
     case 'simulated_circuit_open':
     case 'degraded':
-      return '#f59e0b';
+      return {
+        color: '#f59e0b',
+        label: 'En pausa',
+        summary: 'En espera temporal por límite de consultas.',
+      };
     case 'simulated_blocked':
     case 'blocked':
-      return '#ef4444';
+      return {
+        color: '#ef4444',
+        label: 'Bloqueado',
+        summary: 'Detenido por seguridad hasta recibir autorización.',
+      };
     default:
-      return '#64748b';
+      return {
+        color: '#64748b',
+        label: 'En espera',
+        summary: 'Listo para atender una solicitud.',
+      };
   }
 }
 
@@ -63,6 +89,9 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
   const selectedNode: IsoMappedNode | undefined = selectedId
     ? scene.nodesById.get(selectedId)
     : undefined;
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const selectedMeta = selectedNode ? statusMeta(selectedNode.effectiveStatus) : undefined;
+  const friendlyReason = formatReasonLabel(selectedNode?.step?.reason);
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if ((e.target as HTMLElement).dataset.nodeHit === 'true') return;
@@ -80,70 +109,93 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
 
   const handlePointerUp = () => setDragOrigin(null);
 
-  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    setCamera((prev) => ({
-      ...prev,
-      zoom: Math.min(1.8, Math.max(0.55, Number((prev.zoom * factor).toFixed(2)))),
-    }));
-  };
-
   const resetCamera = () => setCamera({ x: 0, y: 0, zoom: 1 });
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      setCamera((prev) => ({
+        ...prev,
+        zoom: Math.min(1.5, Math.max(0.7, Number((prev.zoom * factor).toFixed(2)))),
+      }));
+    };
+    el.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onNativeWheel);
+  }, []);
+
 
   return (
     <section className="card iso-card">
-      <div className="card-header">
+      <div className="card-header iso-header">
         <div>
-          <h2>Espacios isométricos 2D</h2>
+          <h2>Mapa de operación de agentes</h2>
           <span className="muted">
-            {scene.spaces.length} espacios · {nodes.length} nodos · {scene.edges.length} aristas
-            {runStatus ? ` · corrida: ${runStatus}` : ''}
+            {scene.spaces.length} áreas · {nodes.length} integrantes · {scene.edges.length} rutas
+            {runStatus ? ` · estado: ${statusMeta(runStatus).label}` : ''}
           </span>
         </div>
         <div className="iso-controls">
           <button
             type="button"
-            className="btn-secondary"
-            onClick={() => setCamera((c) => ({ ...c, zoom: Math.min(1.8, c.zoom + 0.15) }))}
+            className="iso-zoom-btn"
+            aria-label="Acercar"
+            onClick={() => setCamera((c) => ({ ...c, zoom: Math.min(1.5, Number((c.zoom + 0.12).toFixed(2))) }))}
           >
             +
           </button>
           <button
             type="button"
-            className="btn-secondary"
-            onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(0.55, c.zoom - 0.15) }))}
+            className="iso-zoom-btn"
+            aria-label="Alejar"
+            onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(0.7, Number((c.zoom - 0.12).toFixed(2))) }))}
           >
-            -
+            −
           </button>
-          <button type="button" className="btn-secondary" onClick={resetCamera}>
-            Centrar ({Math.round(camera.zoom * 100)}%)
+          <button type="button" className="iso-reset-btn" onClick={resetCamera}>
+            Centrar vista
           </button>
         </div>
       </div>
 
+      <div className="iso-legend">
+        <span className="legend-item"><i style={{ background: '#22c55e' }} />Operativo</span>
+        <span className="legend-item"><i style={{ background: '#38bdf8' }} />Respaldo activo</span>
+        <span className="legend-item"><i style={{ background: '#f59e0b' }} />En pausa</span>
+        <span className="legend-item"><i style={{ background: '#ef4444' }} />Bloqueado por seguridad</span>
+      </div>
+
       <div className="iso-stage-wrap">
-        <svg
+        <svg ref={svgRef}
           className="iso-svg"
-          viewBox="0 0 1080 540"
+          viewBox="0 0 1040 520"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerUp}
-          onWheel={handleWheel}
         >
-          <g transform={`translate(${camera.x}, ${camera.y}) scale(${camera.zoom}) translate(${540 * (1 - camera.zoom)}, ${270 * (1 - camera.zoom)})`}>
+          <defs>
+            <marker id="arrow-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrow-block" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ef4444" />
+            </marker>
+          </defs>
+
+          <g transform={`translate(${camera.x + 520}, ${camera.y + 260}) scale(${camera.zoom}) translate(-520, -260)`}>
             {scene.spaces.map((space) => {
               const base = projectIso(space.gridX, space.gridY, 0);
-              const slabW = 280;
-              const slabH = 148;
+              const slabW = 286;
+              const slabH = 144;
               const depth = 16;
 
               return (
                 <g key={space.id}>
                   <polygon
                     points={diamondPoints(base.x, base.y + depth, slabW, slabH)}
-                    fill="#0b172a"
+                    fill="#091322"
                     stroke="#1e3a5f"
                     strokeWidth={1}
                   />
@@ -151,12 +203,12 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
                     points={diamondPoints(base.x, base.y, slabW, slabH)}
                     fill="#11223b"
                     stroke="#335c8a"
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                   />
-                  <text x={base.x} y={base.y - slabH / 2 - 14} textAnchor="middle" className="iso-space-title">
+                  <text x={base.x} y={base.y + space.labelOffsetY} textAnchor="middle" className="iso-space-title">
                     {space.title}
                   </text>
-                  <text x={base.x} y={base.y - slabH / 2 + 2} textAnchor="middle" className="iso-space-sub">
+                  <text x={base.x} y={base.y + space.labelOffsetY + 16} textAnchor="middle" className="iso-space-sub">
                     {space.subtitle}
                   </text>
                 </g>
@@ -167,17 +219,17 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
               const fromSpace = scene.spaces.find((s) => s.nodes.some((n) => n.node.id === from.node.id));
               const toSpace = scene.spaces.find((s) => s.nodes.some((n) => n.node.id === to.node.id));
               const p1 = projectIso(
-                (fromSpace?.gridX ?? 0) + from.localX * 0.35,
-                (fromSpace?.gridY ?? 0) + from.localY * 0.35,
-                22,
+                (fromSpace?.gridX ?? 0) + from.localX * 0.3,
+                (fromSpace?.gridY ?? 0) + from.localY * 0.3,
+                20,
               );
               const p2 = projectIso(
-                (toSpace?.gridX ?? 0) + to.localX * 0.35,
-                (toSpace?.gridY ?? 0) + to.localY * 0.35,
-                22,
+                (toSpace?.gridX ?? 0) + to.localX * 0.3,
+                (toSpace?.gridY ?? 0) + to.localY * 0.3,
+                20,
               );
-              const stroke = statusColor(effectiveStatus);
               const isBlocked = effectiveStatus === 'blocked' || edge.kind === 'guard_block';
+              const stroke = isBlocked ? '#ef4444' : statusMeta(effectiveStatus).color;
 
               return (
                 <line
@@ -187,9 +239,10 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
                   x2={p2.x}
                   y2={p2.y}
                   stroke={stroke}
-                  strokeWidth={isBlocked ? 3 : 2.2}
-                  strokeDasharray={isBlocked ? '6 5' : undefined}
-                  opacity={0.9}
+                  strokeWidth={isBlocked ? 3 : 2.4}
+                  strokeDasharray={isBlocked ? '7 5' : undefined}
+                  markerEnd={isBlocked ? 'url(#arrow-block)' : 'url(#arrow-ok)'}
+                  opacity={0.92}
                 />
               );
             })}
@@ -197,11 +250,11 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
             {scene.spaces.flatMap((space) =>
               space.nodes.map((item) => {
                 const pos = projectIso(
-                  space.gridX + item.localX * 0.35,
-                  space.gridY + item.localY * 0.35,
+                  space.gridX + item.localX * 0.3,
+                  space.gridY + item.localY * 0.3,
                   18,
                 );
-                const color = statusColor(item.effectiveStatus);
+                const meta = statusMeta(item.effectiveStatus);
                 const isSelected = selectedId === item.node.id || selectedId === item.node.agentId;
 
                 return (
@@ -212,19 +265,19 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
                     onClick={() => setSelectedId(item.node.id)}
                   >
                     <polygon
-                      points={diamondPoints(pos.x, pos.y + 8, 86, 44)}
-                      fill="#09111f"
-                      opacity={0.65}
+                      points={diamondPoints(pos.x, pos.y + 8, 112, 54)}
+                      fill="#07101d"
+                      opacity={0.7}
                     />
                     <polygon
-                      points={diamondPoints(pos.x, pos.y, 86, 44)}
+                      points={diamondPoints(pos.x, pos.y, 112, 54)}
                       fill="#182c4a"
-                      stroke={isSelected ? '#f8fafc' : color}
-                      strokeWidth={isSelected ? 2.6 : 1.8}
+                      stroke={isSelected ? '#f8fafc' : meta.color}
+                      strokeWidth={isSelected ? 2.8 : 2}
                     />
-                    <circle cx={pos.x - 26} cy={pos.y} r={4.5} fill={color} />
-                    <text x={pos.x + 2} y={pos.y + 4} textAnchor="middle" className="iso-node-label">
-                      {item.node.label}
+                    <circle cx={pos.x - 36} cy={pos.y} r={5} fill={meta.color} />
+                    <text x={pos.x + 4} y={pos.y + 4} textAnchor="middle" className="iso-node-label">
+                      {item.displayName}
                     </text>
                   </g>
                 );
@@ -234,25 +287,22 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
         </svg>
 
         <aside className="iso-inspector">
-          <h3>Inspector de nodo</h3>
-          {selectedNode ? (
+          <h3>Detalle del equipo</h3>
+          {selectedNode && selectedMeta ? (
             <div className="iso-inspector-body">
-              <div className="iso-kv"><strong>Agente:</strong> {selectedNode.node.agentId}</div>
-              <div className="iso-kv"><strong>Proveedor:</strong> {selectedNode.node.provider}</div>
-              <div className="iso-kv"><strong>Estado:</strong> {selectedNode.effectiveStatus}</div>
-              <div className="iso-kv"><strong>Riesgo:</strong> {selectedNode.node.riskLevel}</div>
-              <div className="iso-kv">
-                <strong>KillSwitch:</strong> {selectedNode.node.killSwitchEnabled ? 'ON' : 'OFF'}
+              <div className="iso-status-pill" style={{ borderColor: selectedMeta.color, color: selectedMeta.color }}>
+                {selectedMeta.label}
               </div>
-              <div className="iso-kv">
-                <strong>Circuit:</strong> {selectedNode.node.circuitOpen ? 'OPEN' : 'CLOSED'}
-              </div>
-              {selectedNode.step?.reason && (
-                <div className="iso-kv"><strong>Motivo:</strong> {selectedNode.step.reason}</div>
+              <p className="iso-summary">{selectedMeta.summary}</p>
+              <div className="iso-kv"><strong>Rol:</strong> {selectedNode.displayName}</div>
+              <div className="iso-kv"><strong>Asignación:</strong> {formatProviderLabel(selectedNode.node.provider)}</div>
+              <div className="iso-kv"><strong>Cobertura:</strong> {formatRiskLabel(selectedNode.node.riskLevel)}</div>
+              {friendlyReason && (
+                <div className="iso-kv"><strong>Observación:</strong> {friendlyReason}</div>
               )}
               {typeof selectedNode.step?.retryAfterSeconds === 'number' && (
                 <div className="iso-kv">
-                  <strong>Cooldown:</strong> {selectedNode.step.retryAfterSeconds}s
+                  <strong>Reintento estimado:</strong> {selectedNode.step.retryAfterSeconds} s
                 </div>
               )}
               {selectedNode.step?.outputPreview && (
@@ -260,7 +310,7 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
               )}
             </div>
           ) : (
-            <p className="muted">Haz clic en un nodo isométrico para inspeccionar su traza.</p>
+            <p className="muted">Haz clic en cualquier integrante del mapa para ver su estado y explicación.</p>
           )}
         </aside>
       </div>
