@@ -865,3 +865,55 @@ html[data-theme="light"] .pill.status-failed {
     animation: none !important;
   }
 }
+
+/* === Polish de tema claro/oscuro y micro-interacciones === */
+:root[data-theme="light"] .exec-card-shell,
+html[data-theme="light"] .exec-card-shell {
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  border-color: var(--border-card);
+}
+
+:root[data-theme="light"] .exec-step-card,
+html[data-theme="light"] .exec-step-card,
+:root[data-theme="light"] .node-card,
+html[data-theme="light"] .node-card {
+  background: var(--bg-subtle);
+  border-color: var(--border-card);
+}
+
+:root[data-theme="light"] .iso-inspector,
+html[data-theme="light"] .iso-inspector {
+  background: var(--bg-card);
+  border-color: var(--border-card);
+}
+
+.node-card,
+.exec-step-card {
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 170ms ease,
+              box-shadow 170ms ease;
+}
+
+.node-card:hover,
+.exec-step-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent, #149ec0);
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.18);
+}
+
+.exec-step-card[data-status="error"] .exec-pulse,
+.node-card.status-error .pill {
+  animation: execPulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node-card,
+  .exec-step-card {
+    transition: none !important;
+    transform: none !important;
+  }
+  .exec-step-card[data-status="error"] .exec-pulse,
+  .node-card.status-error .pill {
+    animation: none !important;
+  }
+}
