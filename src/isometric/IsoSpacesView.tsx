@@ -1,3 +1,4 @@
+import { CheckCircle2, Clock, ShieldAlert, Minus } from 'lucide-react';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import type { GraphEdge, PreviewNode, RunStep } from '../types/orchestration';
 import {
@@ -49,27 +50,27 @@ function statusMeta(status: string): { color: string; label: string; summary: st
       return {
         color: '#22c55e',
         label: 'Operativo',
-        summary: 'Funcionó con normalidad y completó su parte.',
+        summary: 'FuncionÃ³ con normalidad y completÃ³ su parte.',
       };
     case 'fallback':
       return {
         color: '#38bdf8',
         label: 'Respaldo',
-        summary: 'Se activó un equipo alternativo automáticamente.',
+        summary: 'Se activÃ³ un equipo alternativo automÃ¡ticamente.',
       };
     case 'simulated_circuit_open':
     case 'degraded':
       return {
         color: '#f59e0b',
         label: 'En pausa',
-        summary: 'En espera temporal por límite de consultas.',
+        summary: 'En espera temporal por lÃ­mite de consultas.',
       };
     case 'simulated_blocked':
     case 'blocked':
       return {
         color: '#ef4444',
         label: 'Bloqueado',
-        summary: 'Detenido por seguridad hasta recibir autorización.',
+        summary: 'Detenido por seguridad hasta recibir autorizaciÃ³n.',
       };
     default:
       return {
@@ -148,8 +149,8 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
         <div>
           <h2>Mapa de operación de agentes</h2>
           <span className="muted">
-            {scene.spaces.length} áreas · {nodes.length} integrantes · {scene.edges.length} rutas
-            {runStatus ? ` · estado: ${statusMeta(runStatus).label}` : ''}
+            {scene.spaces.length} áreas  · {nodes.length} integrantes  · {scene.edges.length} rutas
+            {runStatus ? `  · estado: ${statusMeta(runStatus).label}` : ''}
           </span>
         </div>
         <div className="iso-controls">
@@ -165,10 +166,7 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
             type="button"
             className="iso-zoom-btn"
             aria-label="Alejar"
-            onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(0.7, Number((c.zoom - 0.12).toFixed(2))) }))}
-          >
-            −
-          </button>
+            onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(0.7, Number((c.zoom - 0.12).toFixed(2))) }))}><Minus size={14} aria-hidden="true" /></button>
           <button type="button" className="iso-reset-btn" onClick={resetCamera}>
             Centrar vista
           </button>
@@ -307,7 +305,14 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
           {selectedNode && selectedMeta ? (
             <div className="iso-inspector-body">
               <div className="iso-status-pill" style={{ borderColor: selectedMeta.color, color: selectedMeta.color }}>
-                {selectedMeta.label}
+                {selectedNode.step?.status === 'simulated_blocked' || selectedNode.step?.status === 'simulated_circuit_open' ? (
+                  <ShieldAlert size={13} aria-hidden="true" />
+                ) : selectedNode.step?.status === 'completed' ? (
+                  <CheckCircle2 size={13} aria-hidden="true" />
+                ) : (
+                  <Clock size={13} aria-hidden="true" />
+                )}
+                <span>{selectedMeta.label}</span>
               </div>
               <p className="iso-summary">{selectedMeta.summary}</p>
               <div className="iso-kv"><strong>Rol:</strong> {selectedNode.displayName}</div>
@@ -317,7 +322,8 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
                 <div className="iso-kv"><strong>Observación:</strong> {friendlyReason}</div>
               )}
               {typeof selectedNode.step?.retryAfterSeconds === 'number' && (
-                <div className="iso-kv">
+                <div className="iso-kv inline-flex items-center gap-1">
+                  <Clock size={13} aria-hidden="true" />
                   <strong>Reintento estimado:</strong> {selectedNode.step.retryAfterSeconds} s
                 </div>
               )}

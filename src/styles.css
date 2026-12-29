@@ -917,3 +917,54 @@ html[data-theme="light"] .iso-inspector {
     animation: none !important;
   }
 }
+
+/* === Visibilidad y alineación de iconos en ExecutiveResultCard === */
+.exec-headline,
+.exec-step-title,
+.exec-step-note,
+.exec-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exec-headline svg {
+  flex: 0 0 auto;
+  opacity: 0.95;
+}
+
+.exec-step-title svg,
+.exec-step-note svg {
+  flex: 0 0 auto;
+  opacity: 0.9;
+}
+
+/* === Presentación limpia del titular "Resuelto con respaldo" === */
+.exec-headline {
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.exec-headline[data-tone="warn"],
+:root[data-theme="light"] .exec-headline[data-tone="warn"] {
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.24);
+  color: #1d4ed8;
+}
+
+:root[data-theme="dark"] .exec-headline[data-tone="warn"] {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.32);
+  color: #93c5fd;
+}
+
+.exec-headline[data-tone="warn"] svg {
+  color: #2563eb;
+}
+
+:root[data-theme="dark"] .exec-headline[data-tone="warn"] svg {
+  color: #60a5fa;
+}

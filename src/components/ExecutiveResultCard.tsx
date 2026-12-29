@@ -1,6 +1,14 @@
-﻿import { Check, Copy } from "lucide-react";
+﻿import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
 
 export interface ExecStep {
   stepId: string;
@@ -51,12 +59,18 @@ const REASON_LABELS: Record<string, string> = {
   provider_error: "Cambio de ruta por contingencia",
 };
 
-function statusHeadline(status: string, isRunning: boolean): { title: string; subtitle: string; tone: string } {
+function statusHeadline(status: string, isRunning: boolean): {
+  title: string;
+  subtitle: string;
+  tone: string;
+  icon: "running" | "ok" | "warn" | "err";
+} {
   if (isRunning) {
     return {
       title: "Coordinando equipo\u2026",
       subtitle: "Validando rutas, seguridad y respaldo en tiempo real.",
       tone: "running",
+      icon: "running",
     };
   }
   if (status === "completed") {
@@ -64,6 +78,7 @@ function statusHeadline(status: string, isRunning: boolean): { title: string; su
       title: "Listo sin contratiempos",
       subtitle: "El equipo complet\u00f3 la tarea en la ruta principal.",
       tone: "ok",
+      icon: "ok",
     };
   }
   if (status === "partial") {
@@ -71,13 +86,43 @@ function statusHeadline(status: string, isRunning: boolean): { title: string; su
       title: "Resuelto con respaldo",
       subtitle: "Se mantuvo la continuidad usando contingencia o revisi\u00f3n pendiente.",
       tone: "warn",
+      icon: "warn",
     };
   }
   return {
     title: "Detenido por seguridad",
     subtitle: "Se requiere confirmaci\u00f3n antes de continuar.",
     tone: "err",
+    icon: "err",
   };
+}
+
+function renderHeadlineIcon(kind: "running" | "ok" | "warn" | "err") {
+  switch (kind) {
+    case "running":
+      return <Sparkles size={16} aria-hidden="true" />;
+    case "ok":
+      return <CheckCircle2 size={16} aria-hidden="true" />;
+    case "warn":
+      return <AlertTriangle size={16} aria-hidden="true" />;
+    case "err":
+      return <ShieldAlert size={16} aria-hidden="true" />;
+  }
+}
+
+function renderStepIcon(status: string) {
+  switch (status) {
+    case "completed":
+      return <CheckCircle2 size={14} aria-hidden="true" />;
+    case "fallback":
+      return <Clock size={14} aria-hidden="true" />;
+    case "simulated_blocked":
+    case "simulated_circuit_open":
+    case "error":
+      return <ShieldAlert size={14} aria-hidden="true" />;
+    default:
+      return <AlertTriangle size={14} aria-hidden="true" />;
+  }
 }
 
 export function ExecutiveResultCard({
@@ -97,6 +142,7 @@ export function ExecutiveResultCard({
   const steps = result?.steps ?? [];
   const edges = result?.edges ?? [];
   const headline = statusHeadline(result?.status ?? "partial", isRunning);
+  const sourceMode = result?.runId ? "En vivo" : "Vista previa";
 
   const needsAuth = useMemo(
     () => steps.some((s) => s.reason === "risk_confirmation_required"),
@@ -114,10 +160,14 @@ export function ExecutiveResultCard({
       const area = ROLE_LABELS[s.agentId] ?? s.role ?? s.agentId;
       const estado = STEP_STATUS_LABELS[s.status] ?? s.status;
       const nota = s.reason ? ` (${REASON_LABELS[s.reason] ?? s.reason})` : "";
-      return `- ${area}: ${estado}${nota}`;
+      const espera =
+        typeof s.retryAfterSeconds === "number" && s.retryAfterSeconds > 0
+          ? ` [Reintento en ${s.retryAfterSeconds}s]`
+          : "";
+      return `- ${area}: ${estado}${nota}${espera}`;
     });
     return [
-      `Dictamen: ${headline.title}`,
+      `Dictamen (${sourceMode}): ${headline.title}`,
       headline.subtitle,
       `Tiempo total: ${totalSeconds}`,
       result.finalOutput ? `Conclusi\u00f3n: ${result.finalOutput}` : "",
@@ -125,7 +175,7 @@ export function ExecutiveResultCard({
     ]
       .filter(Boolean)
       .join("\n");
-  }, [result, steps, headline.title, headline.subtitle, totalSeconds]);
+  }, [result, steps, headline.title, headline.subtitle, totalSeconds, sourceMode]);
 
   async function handleCopy() {
     if (!summaryText) return;
@@ -138,18 +188,35 @@ export function ExecutiveResultCard({
     <section className="exec-reveal exec-card-shell" aria-live="polite">
       <div className="exec-top-bar">
         <div>
-          <div className={isRunning ? "exec-pulse exec-headline" : "exec-headline"} data-tone={headline.tone}>
-            {headline.title}
+          <div
+            className={isRunning ? "exec-pulse exec-headline" : "exec-headline"}
+            data-tone={headline.tone}
+          >
+            {renderHeadlineIcon(headline.icon)}
+            <span>{headline.title}</span>
           </div>
           <p className="exec-subtitle">{headline.subtitle}</p>
         </div>
 
         <div className="exec-actions">
+          {result && <span className="exec-kpi">{sourceMode}</span>}
           <span className="exec-kpi">Tiempo: {totalSeconds}</span>
           {result && (
-            <button type="button" className={copied ? "secondary exec-copy-btn is-copied" : "secondary exec-copy-btn"} onClick={handleCopy}>
-      {copied ? <><Check size={14} /> Copiado</> : <><Copy size={14} /> Copiar dictamen</>}
-    </button>
+            <button
+              type="button"
+              className={copied ? "secondary exec-copy-btn is-copied" : "secondary exec-copy-btn"}
+              onClick={handleCopy}
+            >
+              {copied ? (
+                <>
+                  <Check size={14} /> Copiado
+                </>
+              ) : (
+                <>
+                  <Copy size={14} /> Copiar dictamen
+                </>
+              )}
+            </button>
           )}
           <button type="button" className="secondary" onClick={() => setTechMode((v) => !v)}>
             {techMode ? "Vista gerencial" : "Detalle t\u00e9cnico"}
@@ -167,13 +234,21 @@ export function ExecutiveResultCard({
                 key={step.stepId}
                 className="exec-step-card exec-reveal"
                 data-status={step.status}
-                style={{ '--step-index': idx } as React.CSSProperties}
+                style={{ "--step-index": idx } as CSSProperties}
               >
-                <div className="exec-step-title">{area}</div>
+                <div className="exec-step-title">
+                  {renderStepIcon(step.status)}
+                  <span>{area}</span>
+                </div>
                 <div className="exec-step-state">{estado}</div>
                 {step.reason && (
                   <div className="exec-step-note">
                     {REASON_LABELS[step.reason] ?? step.reason}
+                  </div>
+                )}
+                {typeof step.retryAfterSeconds === "number" && step.retryAfterSeconds > 0 && (
+                  <div className="exec-step-note">
+                    <Clock size={12} aria-hidden="true" /> Reintento en {step.retryAfterSeconds}s
                   </div>
                 )}
               </div>
@@ -211,4 +286,3 @@ export function ExecutiveResultCard({
     </section>
   );
 }
-

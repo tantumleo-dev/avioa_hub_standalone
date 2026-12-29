@@ -2,7 +2,7 @@
 import type { DirectoryAgent, EnrichedAgentStep, TelemetrySummary } from "../telemetry/agentSimulation";
 import { answerAgentQuestion, buildFiftyAgentDirectory } from "../telemetry/agentSimulation";
 import type { ExecEdge } from "./ExecutiveResultCard";
-import { Activity, Bot, ChevronDown, ChevronUp, Coins, Cpu, Search, Send, Sparkles , Check, Copy } from "lucide-react";
+import { Activity, Bot, Check, ChevronDown, ChevronUp, Clock, Coins, Copy, Cpu, Search, Send, ShieldAlert, Sparkles } from "lucide-react";
 
 const QUICK_QUESTIONS = [
   "\u00bfQu\u00e9 hiciste en esta corrida?",
@@ -250,4 +250,5 @@ export function AgentRosterDrawer({
     </section>
   );
 }
+
 
