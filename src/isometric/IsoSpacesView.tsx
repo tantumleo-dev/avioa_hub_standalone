@@ -1,3 +1,6 @@
+import type { ExecEdge } from '../components/ExecutiveResultCard';
+import { buildFiftyAgentDirectory, type EnrichedAgentStep } from '../telemetry/agentSimulation';
+import { buildAreaRosterGroups } from './areaRosterLayout';
 import { CheckCircle2, Clock, ShieldAlert, Minus } from 'lucide-react';
 import { useMemo, useState, useEffect, useRef } from 'react';
 import type { GraphEdge, PreviewNode, RunStep } from '../types/orchestration';
@@ -100,6 +103,9 @@ function formatInspectorPreview(raw: string): string {
 export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewProps) {
   const scene = useMemo(() => buildIsoScene(nodes, edges, steps), [nodes, edges, steps]);
   const [camera, setCamera] = useState<CameraState>({ x: 0, y: 0, zoom: 1 });
+  const [selectedArea, setSelectedArea] = useState<string | null>(null);
+  const directory = useMemo(() => buildFiftyAgentDirectory(steps as unknown as EnrichedAgentStep[], edges as unknown as ExecEdge[]), [steps, edges]);
+  const areaGroups = useMemo(() => buildAreaRosterGroups(directory, nodes, steps, { maxVisiblePerArea: 4, selectedArea }), [directory, nodes, steps, selectedArea]);
   const [dragOrigin, setDragOrigin] = useState<{ x: number; y: number } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -180,6 +186,34 @@ export function IsoSpacesView({ nodes, edges, steps, runStatus }: IsoSpacesViewP
         <span className="legend-item"><i style={{ background: '#ef4444' }} />Bloqueado por seguridad</span>
       </div>
 
+      <div className="iso-area-strip" role="region" aria-label="Áreas del directorio">
+        <button
+          type="button"
+          className={`iso-area-chip ${selectedArea === null ? "is-active" : ""}`}
+          onClick={() => setSelectedArea(null)}
+        >
+          <span>Todas las áreas</span>
+          <strong>{directory.length}</strong>
+        </button>
+        {areaGroups.map((group) => {
+          const isSelected = selectedArea === group.area;
+          return (
+            <button
+              key={group.area}
+              type="button"
+              className={`iso-area-chip ${isSelected ? "is-active" : ""}`}
+              onClick={() => setSelectedArea((prev) => (prev === group.area ? null : group.area))}
+              title={`${group.area}: ${group.activeCount} activos, ${group.backupCount} respaldo, ${group.pausedCount} pausa`}
+            >
+              <span>{group.area}</span>
+              <strong>{group.total}</strong>
+              {group.overflowCount > 0 && (
+                <span className="iso-area-overflow">+{group.overflowCount}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
       <div className="iso-stage-wrap">
         <svg ref={svgRef}
           className="iso-svg"
