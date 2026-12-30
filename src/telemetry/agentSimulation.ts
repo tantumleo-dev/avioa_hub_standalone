@@ -1,4 +1,9 @@
 import type { ExecEdge, ExecRunResult, ExecStep } from "../components/ExecutiveResultCard";
+import type {
+  AgentActiveTask,
+  AgentWeeklyQuota,
+  TelemetryMeta,
+} from "../types/orchestration";
 
 export type TelemetrySource = "real" | "estimated";
 
@@ -198,6 +203,9 @@ export interface DirectoryAgent {
   status: "activo" | "respaldo" | "pausa" | "espera";
   lastActivity: string;
   tokensUsed: number;
+  weeklyQuota?: AgentWeeklyQuota;
+  activeTask?: AgentActiveTask;
+  telemetryMeta?: TelemetryMeta;
   isLiveStep: boolean;
   isSimulated?: boolean;
   reason?: string;
