@@ -1,4 +1,4 @@
-﻿import type { ApiErrorPayload, PreviewResponse, RunRequest, RunResponse } from '../types/orchestration';
+import type { ApiErrorPayload, PreviewResponse, RunRequest, RunResponse } from '../types/orchestration';
 
 export class HubApiError extends Error {
   constructor(
@@ -9,6 +9,50 @@ export class HubApiError extends Error {
     super(message);
     this.name = 'HubApiError';
   }
+}
+
+export type TaskDispatchChannel = "bitrix" | "telegram" | "whatsapp" | "email" | "webchat" | "crm" | "voice";
+export type TaskDispatchPriority = "baja" | "media" | "alta" | "critica";
+
+export interface AssignTaskRequest {
+  channel: TaskDispatchChannel;
+  externalRef: string;
+  queue?: string;
+  priority?: TaskDispatchPriority;
+  targetAgentId?: string;
+  summary?: string;
+  idempotencyKey?: string;
+}
+
+export interface ReassignTaskRequest {
+  taskId: string;
+  fromAgentId?: string;
+  toAgentId: string;
+  reason?: string;
+  idempotencyKey?: string;
+}
+
+export interface CancelTaskRequest {
+  taskId: string;
+  reason?: string;
+  idempotencyKey?: string;
+}
+
+export interface TaskDispatchResponse {
+  accepted: boolean;
+  duplicate?: boolean;
+  taskId: string;
+  status: "asignada" | "reasignada" | "cancelada" | "en_cola";
+  idempotencyKey: string;
+  assignedAgentId?: string;
+}
+
+export function buildDispatchIdempotencyKey(
+  action: "assign" | "reassign" | "cancel",
+  scopeKey: string,
+): string {
+  const cleanScope = scopeKey.trim().replace(/\s+/g, "_");
+  return `avioa:${action}:${cleanScope}`;
 }
 
 export function createHubClient(baseUrl = 'http://127.0.0.1:3000') {
@@ -52,6 +96,30 @@ export function createHubClient(baseUrl = 'http://127.0.0.1:3000') {
       return request<RunResponse>('/orchestration/multi-agent/run', {
         method: 'POST',
         body: JSON.stringify(body),
+      });
+    },
+    assignTask(body: AssignTaskRequest): Promise<TaskDispatchResponse> {
+      const key = body.idempotencyKey ?? buildDispatchIdempotencyKey("assign", `${body.channel}:${body.externalRef}`);
+      return request<TaskDispatchResponse>('/orchestration/tasks/assign', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify({ ...body, idempotencyKey: key }),
+      });
+    },
+    reassignTask(body: ReassignTaskRequest): Promise<TaskDispatchResponse> {
+      const key = body.idempotencyKey ?? buildDispatchIdempotencyKey("reassign", `${body.taskId}:${body.toAgentId}`);
+      return request<TaskDispatchResponse>('/orchestration/tasks/reassign', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify({ ...body, idempotencyKey: key }),
+      });
+    },
+    cancelTask(body: CancelTaskRequest): Promise<TaskDispatchResponse> {
+      const key = body.idempotencyKey ?? buildDispatchIdempotencyKey("cancel", body.taskId);
+      return request<TaskDispatchResponse>('/orchestration/tasks/cancel', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: JSON.stringify({ ...body, idempotencyKey: key }),
       });
     },
   };
