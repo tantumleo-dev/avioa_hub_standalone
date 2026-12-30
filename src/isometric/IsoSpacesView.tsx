@@ -53,13 +53,13 @@ function statusMeta(status: string): { color: string; label: string; summary: st
       return {
         color: '#22c55e',
         label: 'Operativo',
-        summary: 'FuncionÃ³ con normalidad y completÃ³ su parte.',
+        summary: 'Funcionó con normalidad y completó su parte.',
       };
     case 'fallback':
       return {
         color: '#38bdf8',
         label: 'Respaldo',
-        summary: 'Se activÃ³ un equipo alternativo automÃ¡ticamente.',
+        summary: 'Se activó un equipo alternativo automáticamente.',
       };
     case 'simulated_circuit_open':
     case 'degraded':
@@ -73,7 +73,7 @@ function statusMeta(status: string): { color: string; label: string; summary: st
       return {
         color: '#ef4444',
         label: 'Bloqueado',
-        summary: 'Detenido por seguridad hasta recibir autorizaciÃ³n.',
+        summary: 'Detenido por seguridad hasta recibir autorización.',
       };
     default:
       return {
@@ -95,7 +95,7 @@ function formatInspectorPreview(raw: string): string {
         }
       }
     } catch {
-      // Si no es JSON v?lido, devolver texto original
+      // Si no es JSON válido, devolver texto original
     }
   }
   return trimmed.length > 220 ? `${trimmed.slice(0, 217)}...` : trimmed;

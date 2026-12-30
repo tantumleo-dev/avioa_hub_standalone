@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DirectoryAgent, EnrichedAgentStep, TelemetrySummary } from "../telemetry/agentSimulation";
 import { answerAgentQuestion, buildFiftyAgentDirectory } from "../telemetry/agentSimulation";
 import type { ExecEdge } from "./ExecutiveResultCard";
@@ -160,9 +160,9 @@ export function AgentRosterDrawer({
                 <option value="espera">En espera</option>
               </select>
         <div className="exec-filter-pills" role="group" aria-label="Filtrar agentes por estado">
-          <button type="button" className="exec-filter-pill" onClick={() => setQuery("")}>Todos</button>
-          <button type="button" className="exec-filter-pill" onClick={() => setQuery("activo")}>Activos</button>
-          <button type="button" className="exec-filter-pill" onClick={() => setQuery("espera")}>Espera</button>
+          <button type="button" className={`exec-filter-pill ${statusFilter === "todos" ? "active" : ""}`} aria-pressed={statusFilter === "todos"} onClick={() => setStatusFilter("todos")}>Todos</button>
+          <button type="button" className={`exec-filter-pill ${statusFilter === "activo" ? "active" : ""}`} aria-pressed={statusFilter === "activo"} onClick={() => setStatusFilter("activo")}>Activos</button>
+          <button type="button" className={`exec-filter-pill ${statusFilter === "espera" ? "active" : ""}`} aria-pressed={statusFilter === "espera"} onClick={() => setStatusFilter("espera")}>Espera</button>
         </div>
             </div>
 

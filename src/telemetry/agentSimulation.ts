@@ -61,7 +61,7 @@ function summarizeActivityText(raw: string | undefined, fallback: string): strin
         }
       }
     } catch {
-      // Si no es JSON v?lido, caemos al texto limpio
+      // Si no es JSON válido, caemos al texto limpio
     }
   }
 
@@ -85,14 +85,14 @@ export function enrichRunSteps(result: ExecRunResult | null): {
       outRatio: 0.35,
       costPerIn: 0.0000015,
       costPerOut: 0.0000045,
-      activity: "Clasific? la instrucci?n y defini? el ruteo del equipo.",
+      activity: "Clasificó la instrucción y definió el ruteo del equipo.",
     },
     analyst: {
       inBase: 640,
       outRatio: 0.55,
       costPerIn: 0.0000025,
       costPerOut: 0.0000075,
-      activity: "Cruz? se?ales del flujo, riesgos y cuotas disponibles.",
+      activity: "Cruzó señales del flujo, riesgos y cuotas disponibles.",
     },
     writer: {
       inBase: 480,
@@ -305,7 +305,7 @@ export function answerAgentQuestion(agent: DirectoryAgent, question: string): st
     const closing = [
       "Listo para tomar el siguiente tramo. cuando el hub lo asigne.",
       "Ventana de vigilancia estable; sin colas retenidas.",
-      "En espera de instrucci?n del coordinador.",
+      "En espera de instrucción del coordinador.",
     ][seed % 3];
     return `[Guardia \u00b7 ${agent.area}] ${playbook} ${closing}`;
   }
@@ -320,7 +320,7 @@ export function answerAgentQuestion(agent: DirectoryAgent, question: string): st
 
   if (q.includes("bloque") || q.includes("respaldo") || q.includes("por qu?") || q.includes("porque")) {
     if (motivo) {
-      return `[${agent.area}] Hubo un ajuste en mi ejecuci?n por ${motivo}. Estado actual: ${agent.status}; ${agent.lastActivity}`;
+      return `[${agent.area}] Hubo un ajuste en mi ejecución por ${motivo}. Estado actual: ${agent.status}; ${agent.lastActivity}`;
     }
     return `[${agent.area}] No activ? respaldos ni frenos en esta corrida. ${agent.lastActivity}`;
   }

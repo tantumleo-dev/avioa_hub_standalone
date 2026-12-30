@@ -1,4 +1,4 @@
-﻿import {
+import {
   Activity,
   ArrowRight,
   Clock,
@@ -12,6 +12,21 @@ interface GraphViewProps {
   nodes: PreviewNode[];
   edges: GraphEdge[];
   steps: RunStep[];
+}
+
+const GRAPH_STATUS_LABELS: Record<string, string> = {
+  completed: "Completado",
+  ok: "Completado",
+  fallback: "Respaldo activo",
+  partial: "Parcial",
+  error: "Con incidencia",
+  blocked: "Bloqueado por seguridad",
+  paused: "En pausa",
+  provider_error: "Cambio de ruta por contingencia",
+};
+
+function formatGraphStatus(status: string): string {
+  return GRAPH_STATUS_LABELS[status] ?? status;
 }
 
 export function GraphView({ nodes, edges, steps }: GraphViewProps) {
@@ -63,7 +78,7 @@ export function GraphView({ nodes, edges, steps }: GraphViewProps) {
                 </div>
                 {lastStep && (
                   <div className="node-trace">
-                    <span>estado: <strong>{lastStep.status}</strong></span>
+                    <span title={`estado interno: ${lastStep.status}`}>estado: <strong>{formatGraphStatus(lastStep.status)}</strong></span>
                     {lastStep.reason && <span>motivo: {lastStep.reason}</span>}
                     {typeof lastStep.retryAfterSeconds === 'number' && (
                       <span className="inline-flex items-center gap-1">
@@ -89,7 +104,7 @@ export function GraphView({ nodes, edges, steps }: GraphViewProps) {
         <div className="edges-list">
           {edges.map((edge) => (
             <span key={edge.id} className={`edge-chip edge-${edge.status}`}>
-              {edge.sourceNodeId} → {edge.targetNodeId} ({edge.kind}: {edge.status})
+              <span title={`${edge.kind}: ${edge.status}`}>{edge.sourceNodeId} → {edge.targetNodeId} ({formatGraphStatus(edge.status)})</span>
             </span>
           ))}
         </div>
