@@ -1,4 +1,6 @@
+import type { DirectoryAgent } from "./agentSimulation";
 import type {
+  AgentActiveTask,
   AgentWeeklyQuota,
   QuotaAlertLevel,
   QuotaSource,
@@ -54,4 +56,75 @@ export function shouldAcceptTelemetryUpdate(prev: TelemetryMeta | null | undefin
     return nextMs >= prevMs;
   }
   return true;
+}
+
+export type QuotaUpdateMode =
+  | { mode: "exact_used"; usedTokens: number; limitTokens?: number; resetAt?: string; source?: QuotaSource }
+  | { mode: "run_delta"; deltaTokens: number; limitTokens?: number; resetAt?: string; source?: QuotaSource };
+
+export interface ReconcileAgentTelemetryInput {
+  agent: DirectoryAgent;
+  nextMeta: TelemetryMeta;
+  nextTask?: AgentActiveTask;
+  quotaUpdate?: QuotaUpdateMode;
+  maxAgeMs?: number;
+  nowMs?: number;
+}
+
+export type ReconcileDecisionReason =
+  | "accepted"
+  | "stale_sequence"
+  | "duplicate_or_older_timestamp";
+
+export interface ReconcileAgentTelemetryResult {
+  accepted: boolean;
+  reason: ReconcileDecisionReason;
+  agent: DirectoryAgent;
+}
+
+export function reconcileAgentTelemetry(input: ReconcileAgentTelemetryInput): ReconcileAgentTelemetryResult {
+  const { agent, nextMeta, nextTask, quotaUpdate, maxAgeMs = 120_000, nowMs = Date.now() } = input;
+  const prevMeta = agent.telemetryMeta;
+
+  if (prevMeta && nextMeta.sequence < prevMeta.sequence) {
+    return { accepted: false, reason: "stale_sequence", agent };
+  }
+
+  if (prevMeta && nextMeta.sequence === prevMeta.sequence) {
+    const prevMs = Date.parse(prevMeta.updatedAt);
+    const nextMs = Date.parse(nextMeta.updatedAt);
+    if (!Number.isFinite(prevMs) || !Number.isFinite(nextMs) || nextMs <= prevMs) {
+      return { accepted: false, reason: "duplicate_or_older_timestamp", agent };
+    }
+  }
+
+  const isStale = isTelemetryStale(nextMeta, maxAgeMs, nowMs);
+  const reconciledMeta: TelemetryMeta = { ...nextMeta, isStale };
+
+  let nextQuota = agent.weeklyQuota;
+  if (quotaUpdate) {
+    const baseLimit = quotaUpdate.limitTokens ?? agent.weeklyQuota?.limitTokens ?? 0;
+    const baseResetAt = quotaUpdate.resetAt ?? agent.weeklyQuota?.resetAt;
+    const baseSource = quotaUpdate.source ?? agent.weeklyQuota?.source ?? "internal_quota";
+    const nextUsed =
+      quotaUpdate.mode === "exact_used"
+        ? quotaUpdate.usedTokens
+        : (agent.weeklyQuota?.usedTokens ?? 0) + quotaUpdate.deltaTokens;
+
+    nextQuota = buildWeeklyQuota({
+      limitTokens: baseLimit,
+      usedTokens: nextUsed,
+      resetAt: baseResetAt,
+      source: baseSource,
+    });
+  }
+
+  const updatedAgent: DirectoryAgent = {
+    ...agent,
+    activeTask: nextTask !== undefined ? nextTask : agent.activeTask,
+    weeklyQuota: nextQuota,
+    telemetryMeta: reconciledMeta,
+  };
+
+  return { accepted: true, reason: "accepted", agent: updatedAgent };
 }
