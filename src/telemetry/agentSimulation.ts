@@ -189,13 +189,23 @@ export function enrichRunSteps(result: ExecRunResult | null): {
 
 export interface DirectoryAgent {
   id: string;
+  spaceId?: string;
+  rosterKey?: string;
   name: string;
   area: string;
+  provider?: "openai" | "grok" | "local";
+  role?: string;
   status: "activo" | "respaldo" | "pausa" | "espera";
   lastActivity: string;
   tokensUsed: number;
   isLiveStep: boolean;
+  isSimulated?: boolean;
   reason?: string;
+}
+
+export function buildRosterKey(id: string, spaceId?: string, area?: string): string {
+  const prefix = (spaceId ?? area ?? "default").trim() || "default";
+  return `${prefix}:${id}`;
 }
 
 const CELL_NAMES = [
@@ -240,22 +250,29 @@ export function buildFiftyAgentDirectory(
             : live.agentId === "writer"
             ? "Redacci\u00f3n ejecutiva"
             : live.role || cell,
-        area: cell || live.area,
+        spaceId: cell,
+        rosterKey: buildRosterKey(id, cell, live.area || cell),
+        area: live.area || cell,
+        role: live.role,
         status: mappedStatus,
         lastActivity: live.currentActivity,
         tokensUsed: live.tokensIn + live.tokensOut,
         isLiveStep: true,
+        isSimulated: false,
         reason: live.reason,
       });
     } else {
       list.push({
         id,
+        spaceId: cell,
+        rosterKey: buildRosterKey(id, cell, cell),
         name: `Agente ${String(i).padStart(2, "0")}`,
         area: cell,
         status: "espera",
         lastActivity: "En espera de asignaci\u00f3n; sin consumo en esta corrida.",
         tokensUsed: 0,
         isLiveStep: false,
+        isSimulated: true,
       });
     }
   }

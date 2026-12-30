@@ -79,7 +79,7 @@ export function AgentRosterDrawer({
     if (userPickedAgent) return;
     const firstLive = directory.find((a) => a.isLiveStep);
     if (firstLive) {
-      setSelectedId(firstLive.id);
+      setSelectedId(firstLive.rosterKey ?? firstLive.id);
     }
   }, [activeStepsKey, directory, userPickedAgent]);
 
@@ -89,6 +89,7 @@ export function AgentRosterDrawer({
 
   const liveAgentsCount = useMemo(() => directory.filter((a) => a.isLiveStep).length, [directory]);
   const selectedAgent =
+    directory.find((a) => (a.rosterKey ?? a.id) === selectedId) ??
     directory.find((a) => a.id === selectedId) ??
     filtered.find((a) => a.isLiveStep) ??
     filtered[0] ??
@@ -169,11 +170,11 @@ export function AgentRosterDrawer({
             <div className="exec-roster-items">
               {filtered.map((agent) => (
                 <button
-                  key={agent.id}
+                  key={agent.rosterKey ?? agent.id}
                   type="button"
-                  className={`exec-roster-item status-${agent.status} ${agent.id === selectedAgent?.id ? "active" : ""}`}
+                  className={`exec-roster-item status-${agent.status} ${(agent.rosterKey ?? agent.id) === (selectedAgent?.rosterKey ?? selectedAgent?.id) ? "active" : ""}`}
                   onClick={() => {
-                    setSelectedId(agent.id);
+                    setSelectedId(agent.rosterKey ?? agent.id);
                     setUserPickedAgent(true);
                     setMessages([]);
                   }}
