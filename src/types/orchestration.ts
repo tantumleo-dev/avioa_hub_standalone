@@ -1,4 +1,4 @@
-﻿export type AgentRole = 'router' | 'specialist';
+export type AgentRole = 'router' | 'specialist';
 export type ProviderName = 'openai' | 'grok';
 
 export type StepStatus =
@@ -81,4 +81,42 @@ export interface ApiErrorPayload {
   message: string;
   path?: string;
   timestamp?: string;
+}
+
+export type QuotaSource = "backend_exact" | "internal_quota" | "estimated" | "simulated";
+export type QuotaAlertLevel = "ok" | "aviso" | "critico" | "agotado";
+
+export interface AgentWeeklyQuota {
+  limitTokens: number;
+  usedTokens: number;
+  remainingTokens: number;
+  usageRatio: number;
+  resetAt?: string;
+  source: QuotaSource;
+  alertLevel: QuotaAlertLevel;
+}
+
+export type CustomerTaskChannel = "bitrix" | "telegram" | "whatsapp" | "email" | "webchat" | "crm" | "voice";
+export type CustomerTaskPriority = "baja" | "media" | "alta" | "urgente";
+export type CustomerTaskState = "asignada" | "en_curso" | "espera_cliente" | "bloqueada" | "completada";
+
+export interface AgentActiveTask {
+  taskId: string;
+  queue: string;
+  channel: CustomerTaskChannel;
+  priority: CustomerTaskPriority;
+  state: CustomerTaskState;
+  startedAt: string;
+  slaDeadlineAt?: string;
+  externalRef?: string;
+  summary?: string;
+}
+
+export type TelemetryTransport = "live_stream" | "polling" | "snapshot" | "simulated";
+
+export interface TelemetryMeta {
+  sequence: number;
+  updatedAt: string;
+  transport: TelemetryTransport;
+  isStale?: boolean;
 }
