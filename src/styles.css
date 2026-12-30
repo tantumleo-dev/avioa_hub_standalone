@@ -1052,3 +1052,50 @@ html[data-theme="light"] .iso-area-chip.is-active:hover {
   background: #bae6fd !important;
   border-color: #0369a1 !important;
 }
+
+/* Estilos minimos de despacho y telemetria en AgentRosterDrawer */
+.exec-agent-dispatch {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.04);
+}
+.exec-agent-dispatch select,
+.exec-agent-dispatch input {
+  font-size: 0.8125rem;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.exec-agent-dispatch button {
+  font-size: 0.8125rem;
+  padding: 4px 8px;
+}
+.exec-agent-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.exec-agent-telemetry {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.exec-agent-quota,
+.exec-agent-task,
+.exec-agent-meta {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.exec-agent-quota {
+  font-variant-numeric: tabular-nums;
+}
+.exec-agent-meta {
+  opacity: 0.8;
+}
