@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createHubClient, HubApiError } from './api/hubClient';
 import { GraphView } from './components/GraphView';
 import { IsoSpacesView } from './isometric/IsoSpacesView';
@@ -482,6 +482,7 @@ export default function App() {
         </section>
       </section>
       <AgentRosterDrawer
+        hubClient={client}
         steps={telemetry.steps}
         edges={(runResult?.edges ?? []) as any}
         telemetry={telemetry.summary}

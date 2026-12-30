@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DirectoryAgent, EnrichedAgentStep, TelemetrySummary } from "../telemetry/agentSimulation";
 import { answerAgentQuestion, buildFiftyAgentDirectory } from "../telemetry/agentSimulation";
 import { isTelemetryStale } from "../telemetry/quotaAndFreshness";
+import { buildDispatchIdempotencyKey, createHubClient, HubApiError, type TaskDispatchChannel } from "../api/hubClient";
 import type { ExecEdge } from "./ExecutiveResultCard";
 import { Activity, Bot, Check, ChevronDown, ChevronUp, Clock, Coins, Copy, Cpu, Search, Send, ShieldAlert, Sparkles } from "lucide-react";
 
@@ -24,12 +25,14 @@ export function AgentRosterDrawer({
   telemetry,
   isReplaying,
   replayCount,
+  hubClient,
 }: {
   steps: EnrichedAgentStep[];
   edges: ExecEdge[];
   telemetry: TelemetrySummary;
   isReplaying: boolean;
   replayCount: number;
+  hubClient?: ReturnType<typeof createHubClient>;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -40,6 +43,110 @@ export function AgentRosterDrawer({
   const [messages, setMessages] = useState<Array<{ role: "user" | "agent"; text: string }>>([]);
   const [userPickedAgent, setUserPickedAgent] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const [dispatchChannel, setDispatchChannel] = useState<TaskDispatchChannel>("bitrix");
+  const [externalRef, setExternalRef] = useState("");
+  const [activeTaskId, setActiveTaskId] = useState("");
+  const [reassignTargetId, setReassignTargetId] = useState("");
+  const [dispatchBusy, setDispatchBusy] = useState(false);
+  const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
+  const activeDispatchKeyRef = useRef<{ signature: string; key: string } | null>(null);
+
+  function getOrCreateDispatchKey(action: "assign" | "reassign" | "cancel", scopeKey: string): string {
+    const signature = `${action}:${scopeKey}`;
+    if (activeDispatchKeyRef.current?.signature === signature) {
+      return activeDispatchKeyRef.current.key;
+    }
+    const key = buildDispatchIdempotencyKey(action, scopeKey);
+    activeDispatchKeyRef.current = { signature, key };
+    return key;
+  }
+
+  async function handleAssignTask() {
+    if (!hubClient) {
+      setDispatchNotice("Cliente HTTP no conectado.");
+      return;
+    }
+    const ref = externalRef.trim();
+    if (!ref) {
+      setDispatchNotice("Ingresa una referencia externa (ej. ticket o chat ID).");
+      return;
+    }
+    const key = getOrCreateDispatchKey("assign", `${dispatchChannel}:${ref}:${selectedId}`);
+    setDispatchBusy(true);
+    setDispatchNotice(null);
+    try {
+      const res = await hubClient.assignTask({
+        channel: dispatchChannel,
+        externalRef: ref,
+        targetAgentId: selectedId,
+        idempotencyKey: key,
+      });
+      setActiveTaskId(res.taskId);
+      activeDispatchKeyRef.current = null;
+      setDispatchNotice(res.duplicate ? `Tarea duplicada reutilizada: ${res.taskId}` : `Tarea asignada: ${res.taskId} (${res.status})`);
+    } catch (err) {
+      const msg = err instanceof HubApiError ? err.message : "Error al asignar tarea";
+      setDispatchNotice(`${msg} (reintenta para reusar la misma clave)`);
+    } finally {
+      setDispatchBusy(false);
+    }
+  }
+
+  async function handleReassignTask() {
+    if (!hubClient) {
+      setDispatchNotice("Cliente HTTP no conectado.");
+      return;
+    }
+    const taskId = activeTaskId.trim();
+    const toAgentId = reassignTargetId.trim();
+    if (!taskId || !toAgentId) {
+      setDispatchNotice("Indica el taskId activo y el agente destino.");
+      return;
+    }
+    const key = getOrCreateDispatchKey("reassign", `${taskId}:${toAgentId}`);
+    setDispatchBusy(true);
+    setDispatchNotice(null);
+    try {
+      const res = await hubClient.reassignTask({
+        taskId,
+        fromAgentId: selectedId,
+        toAgentId,
+        idempotencyKey: key,
+      });
+      activeDispatchKeyRef.current = null;
+      setDispatchNotice(res.duplicate ? `Reasignaci\u00f3n duplicada: ${res.taskId}` : `Reasignada a ${res.assignedAgentId ?? toAgentId}`);
+    } catch (err) {
+      const msg = err instanceof HubApiError ? err.message : "Error al reasignar tarea";
+      setDispatchNotice(`${msg} (reintenta para reusar la misma clave)`);
+    } finally {
+      setDispatchBusy(false);
+    }
+  }
+
+  async function handleCancelTask() {
+    if (!hubClient) {
+      setDispatchNotice("Cliente HTTP no conectado.");
+      return;
+    }
+    const taskId = activeTaskId.trim();
+    if (!taskId) {
+      setDispatchNotice("Indica el taskId a cancelar.");
+      return;
+    }
+    const key = getOrCreateDispatchKey("cancel", taskId);
+    setDispatchBusy(true);
+    setDispatchNotice(null);
+    try {
+      const res = await hubClient.cancelTask({ taskId, idempotencyKey: key });
+      activeDispatchKeyRef.current = null;
+      setDispatchNotice(res.duplicate ? `Cancelaci\u00f3n duplicada: ${res.taskId}` : `Tarea cancelada: ${res.taskId}`);
+    } catch (err) {
+      const msg = err instanceof HubApiError ? err.message : "Error al cancelar tarea";
+      setDispatchNotice(`${msg} (reintenta para reusar la misma clave)`);
+    } finally {
+      setDispatchBusy(false);
+    }
+  }
 
   const directory = useMemo(() => buildFiftyAgentDirectory(steps, edges), [steps, edges]);
 
@@ -204,6 +311,51 @@ export function AgentRosterDrawer({
                 </span>
               </div>
               <p className="exec-agent-activity">{selectedAgent.lastActivity}</p>
+                <div className="exec-agent-dispatch" aria-label="Despacho de tareas idempotente">
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                    <select
+                      value={dispatchChannel}
+                      onChange={(e) => setDispatchChannel(e.target.value as TaskDispatchChannel)}
+                      disabled={dispatchBusy}
+                    >
+                      <option value="bitrix">Bitrix</option>
+                      <option value="telegram">Telegram</option>
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Ref externa (ticket / chat)"
+                      value={externalRef}
+                      onChange={(e) => setExternalRef(e.target.value)}
+                      disabled={dispatchBusy}
+                    />
+                    <button type="button" onClick={handleAssignTask} disabled={dispatchBusy || !hubClient}>
+                      Asignar
+                    </button>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
+                    <input
+                      type="text"
+                      placeholder="taskId activo"
+                      value={activeTaskId}
+                      onChange={(e) => setActiveTaskId(e.target.value)}
+                      disabled={dispatchBusy}
+                    />
+                    <input
+                      type="text"
+                      placeholder="Agente destino"
+                      value={reassignTargetId}
+                      onChange={(e) => setReassignTargetId(e.target.value)}
+                      disabled={dispatchBusy}
+                    />
+                    <button type="button" onClick={handleReassignTask} disabled={dispatchBusy || !hubClient}>
+                      Reasignar
+                    </button>
+                    <button type="button" onClick={handleCancelTask} disabled={dispatchBusy || !hubClient}>
+                      Cancelar
+                    </button>
+                  </div>
+                  {dispatchNotice && <div className="exec-agent-meta" style={{ marginTop: 4 }}>{dispatchNotice}</div>}
+                </div>
               {(selectedAgent.weeklyQuota || selectedAgent.activeTask || selectedAgent.telemetryMeta) && (
                 <div className="exec-agent-telemetry" aria-label="Telemetria y cuota semanal">
                   {selectedAgent.weeklyQuota && (
