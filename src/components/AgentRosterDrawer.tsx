@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DirectoryAgent, EnrichedAgentStep, TelemetrySummary } from "../telemetry/agentSimulation";
 import { answerAgentQuestion, buildFiftyAgentDirectory } from "../telemetry/agentSimulation";
+import { isTelemetryStale } from "../telemetry/quotaAndFreshness";
 import type { ExecEdge } from "./ExecutiveResultCard";
 import { Activity, Bot, Check, ChevronDown, ChevronUp, Clock, Coins, Copy, Cpu, Search, Send, ShieldAlert, Sparkles } from "lucide-react";
 
@@ -184,6 +185,11 @@ export function AgentRosterDrawer({
                     <strong>{agent.name}</strong>
                   </div>
                   <span>{agent.area} {"\u00b7"} {agent.status}</span>
+                  {(agent.activeTask?.channel || agent.weeklyQuota?.alertLevel === "critico" || agent.weeklyQuota?.alertLevel === "agotado") && (
+                    <span className="exec-agent-badge">
+                      {[agent.activeTask?.channel, agent.weeklyQuota?.alertLevel === "critico" || agent.weeklyQuota?.alertLevel === "agotado" ? agent.weeklyQuota.alertLevel : null].filter(Boolean).join(" \u00b7 ")}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -198,6 +204,28 @@ export function AgentRosterDrawer({
                 </span>
               </div>
               <p className="exec-agent-activity">{selectedAgent.lastActivity}</p>
+              {(selectedAgent.weeklyQuota || selectedAgent.activeTask || selectedAgent.telemetryMeta) && (
+                <div className="exec-agent-telemetry" aria-label="Telemetria y cuota semanal">
+                  {selectedAgent.weeklyQuota && (
+                    <p className="exec-agent-quota">
+                      Cuota semanal: {selectedAgent.weeklyQuota.usedTokens.toLocaleString()} / {selectedAgent.weeklyQuota.limitTokens.toLocaleString()} tok
+                      {" ("}restante: {selectedAgent.weeklyQuota.remainingTokens.toLocaleString()} · {Math.round(selectedAgent.weeklyQuota.usageRatio * 100)}% · {selectedAgent.weeklyQuota.alertLevel}{")"}
+                    </p>
+                  )}
+                  {selectedAgent.activeTask && (
+                    <p className="exec-agent-task">
+                      Tarea {selectedAgent.activeTask.channel}: {selectedAgent.activeTask.state} ({selectedAgent.activeTask.priority})
+                      {selectedAgent.activeTask.externalRef ? ` · ${selectedAgent.activeTask.externalRef}` : ""}
+                    </p>
+                  )}
+                  {selectedAgent.telemetryMeta && (
+                    <p className="exec-agent-meta">
+                      Telemetria: {selectedAgent.telemetryMeta.transport} · seq #{selectedAgent.telemetryMeta.sequence}
+                      {(selectedAgent.telemetryMeta.isStale || isTelemetryStale(selectedAgent.telemetryMeta, 120_000)) ? " · desactualizada" : " · al dia"}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="row wrap-gap">
                 {QUICK_QUESTIONS.map((q) => (
