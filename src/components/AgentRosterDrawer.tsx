@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { DirectoryAgent, EnrichedAgentStep, TelemetrySummary } from "../telemetry/agentSimulation";
 import { answerAgentQuestion, buildFiftyAgentDirectory } from "../telemetry/agentSimulation";
 import { isTelemetryStale } from "../telemetry/quotaAndFreshness";
-import { buildDispatchIdempotencyKey, createHubClient, HubApiError, type TaskDispatchChannel } from "../api/hubClient";
+import { buildDispatchIdempotencyKey, createHubClient, HubApiError, type TaskDispatchChannel } from "../api/hubClient";
+import { runAgentDemoSimulation, type AgentSandboxPreset, type AgentSandboxRun } from "../api/agentDemoAdapter";
 import type { ExecEdge } from "./ExecutiveResultCard";
 import { Activity, Bot, Check, ChevronDown, ChevronUp, Clock, Coins, Copy, Cpu, Search, Send, ShieldAlert, Sparkles } from "lucide-react";
 
@@ -48,8 +49,33 @@ export function AgentRosterDrawer({
   const [activeTaskId, setActiveTaskId] = useState("");
   const [reassignTargetId, setReassignTargetId] = useState("");
   const [dispatchBusy, setDispatchBusy] = useState(false);
-  const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
+  const [dispatchTab, setDispatchTab] = useState<"assign" | "manage">("assign");
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [dispatchStatus, setDispatchStatus] = useState<{ kind: "ok" | "dup" | "err"; label: string; detail?: string; keyHint?: string } | null>(null);
   const activeDispatchKeyRef = useRef<{ signature: string; key: string } | null>(null);
+  const [lastRetryAction, setLastRetryAction] = useState<"assign" | "reassign" | "cancel" | null>(null);
+  const [panelMode, setPanelMode] = useState<"assign" | "sandbox">("assign");
+  const [sandboxPreset, setSandboxPreset] = useState<AgentSandboxPreset>("triage");
+  const [sandboxPrompt, setSandboxPrompt] = useState("");
+  const [sandboxRunsByAgent, setSandboxRunsByAgent] = useState<Record<string, AgentSandboxRun>>({});
+
+  function formatKeyHint(key: string): string {
+    if (key.length <= 14) return key;
+    return `${key.slice(0, 8)}\u2026${key.slice(-5)}`;
+  }
+
+  function handleRunIsolatedTest() {
+    if (!selectedAgent) return;
+    const run = runAgentDemoSimulation({
+      agentId: selectedAgent.id,
+      agentName: selectedAgent.name,
+      area: selectedAgent.area,
+      status: selectedAgent.status,
+      preset: sandboxPreset,
+      customPrompt: sandboxPrompt,
+    });
+    setSandboxRunsByAgent((prev) => ({ ...prev, [selectedAgent.id]: run }));
+  }
 
   function getOrCreateDispatchKey(action: "assign" | "reassign" | "cancel", scopeKey: string): string {
     const signature = `${action}:${scopeKey}`;
@@ -63,17 +89,18 @@ export function AgentRosterDrawer({
 
   async function handleAssignTask() {
     if (!hubClient) {
-      setDispatchNotice("Cliente HTTP no conectado.");
+      setDispatchStatus({ kind: "err", label: "Sin conexion", detail: "Cliente HTTP no conectado." });
       return;
     }
     const ref = externalRef.trim();
     if (!ref) {
-      setDispatchNotice("Ingresa una referencia externa (ej. ticket o chat ID).");
+      setDispatchStatus({ kind: "err", label: "Falta referencia", detail: "Ingresa un ticket, deal o chat ID." });
       return;
     }
     const key = getOrCreateDispatchKey("assign", `${dispatchChannel}:${ref}:${selectedId}`);
     setDispatchBusy(true);
-    setDispatchNotice(null);
+    setDispatchStatus(null);
+    setConfirmCancel(false);
     try {
       const res = await hubClient.assignTask({
         channel: dispatchChannel,
@@ -83,10 +110,21 @@ export function AgentRosterDrawer({
       });
       setActiveTaskId(res.taskId);
       activeDispatchKeyRef.current = null;
-      setDispatchNotice(res.duplicate ? `Tarea duplicada reutilizada: ${res.taskId}` : `Tarea asignada: ${res.taskId} (${res.status})`);
+      setLastRetryAction(null);
+      setDispatchTab("manage");
+      setDispatchStatus({
+        kind: res.duplicate ? "dup" : "ok",
+        label: res.duplicate ? "Duplicado" : "Asignada",
+        detail: `taskId: ${res.taskId} (${res.status})`,
+      });
     } catch (err) {
       const msg = err instanceof HubApiError ? err.message : "Error al asignar tarea";
-      setDispatchNotice(`${msg} (reintenta para reusar la misma clave)`);
+      setDispatchStatus({
+        kind: "err",
+        label: "Error · reintentar",
+        detail: msg,
+        keyHint: formatKeyHint(key),
+      });
     } finally {
       setDispatchBusy(false);
     }
@@ -94,18 +132,19 @@ export function AgentRosterDrawer({
 
   async function handleReassignTask() {
     if (!hubClient) {
-      setDispatchNotice("Cliente HTTP no conectado.");
+      setDispatchStatus({ kind: "err", label: "Sin conexion", detail: "Cliente HTTP no conectado." });
       return;
     }
     const taskId = activeTaskId.trim();
     const toAgentId = reassignTargetId.trim();
     if (!taskId || !toAgentId) {
-      setDispatchNotice("Indica el taskId activo y el agente destino.");
+      setDispatchStatus({ kind: "err", label: "Faltan datos", detail: "Indica el taskId activo y el agente destino." });
       return;
     }
     const key = getOrCreateDispatchKey("reassign", `${taskId}:${toAgentId}`);
     setDispatchBusy(true);
-    setDispatchNotice(null);
+    setDispatchStatus(null);
+    setConfirmCancel(false);
     try {
       const res = await hubClient.reassignTask({
         taskId,
@@ -114,10 +153,21 @@ export function AgentRosterDrawer({
         idempotencyKey: key,
       });
       activeDispatchKeyRef.current = null;
-      setDispatchNotice(res.duplicate ? `Reasignaci\u00f3n duplicada: ${res.taskId}` : `Reasignada a ${res.assignedAgentId ?? toAgentId}`);
+      setLastRetryAction(null);
+      setDispatchStatus({
+        kind: res.duplicate ? "dup" : "ok",
+        label: res.duplicate ? "Duplicado" : "Reasignada",
+        detail: `Destino: ${res.assignedAgentId ?? toAgentId}`,
+      });
     } catch (err) {
       const msg = err instanceof HubApiError ? err.message : "Error al reasignar tarea";
-      setDispatchNotice(`${msg} (reintenta para reusar la misma clave)`);
+      setLastRetryAction("reassign");
+      setDispatchStatus({
+        kind: "err",
+        label: "Error · reintentar",
+        detail: msg,
+        keyHint: formatKeyHint(key),
+      });
     } finally {
       setDispatchBusy(false);
     }
@@ -125,24 +175,40 @@ export function AgentRosterDrawer({
 
   async function handleCancelTask() {
     if (!hubClient) {
-      setDispatchNotice("Cliente HTTP no conectado.");
+      setDispatchStatus({ kind: "err", label: "Sin conexion", detail: "Cliente HTTP no conectado." });
       return;
     }
     const taskId = activeTaskId.trim();
     if (!taskId) {
-      setDispatchNotice("Indica el taskId a cancelar.");
+      setDispatchStatus({ kind: "err", label: "Falta taskId", detail: "Indica el taskId a cancelar." });
+      return;
+    }
+    if (!confirmCancel) {
+      setConfirmCancel(true);
       return;
     }
     const key = getOrCreateDispatchKey("cancel", taskId);
     setDispatchBusy(true);
-    setDispatchNotice(null);
+    setDispatchStatus(null);
+    setConfirmCancel(false);
     try {
       const res = await hubClient.cancelTask({ taskId, idempotencyKey: key });
       activeDispatchKeyRef.current = null;
-      setDispatchNotice(res.duplicate ? `Cancelaci\u00f3n duplicada: ${res.taskId}` : `Tarea cancelada: ${res.taskId}`);
+      setLastRetryAction(null);
+      setDispatchStatus({
+        kind: res.duplicate ? "dup" : "ok",
+        label: res.duplicate ? "Duplicado" : "Cancelada",
+        detail: `taskId: ${res.taskId}`,
+      });
     } catch (err) {
       const msg = err instanceof HubApiError ? err.message : "Error al cancelar tarea";
-      setDispatchNotice(`${msg} (reintenta para reusar la misma clave)`);
+      setLastRetryAction("cancel");
+      setDispatchStatus({
+        kind: "err",
+        label: "Error · reintentar",
+        detail: msg,
+        keyHint: formatKeyHint(key),
+      });
     } finally {
       setDispatchBusy(false);
     }
@@ -311,50 +377,89 @@ export function AgentRosterDrawer({
                 </span>
               </div>
               <p className="exec-agent-activity">{selectedAgent.lastActivity}</p>
-                <div className="exec-agent-dispatch" aria-label="Despacho de tareas idempotente">
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                    <select
-                      value={dispatchChannel}
-                      onChange={(e) => setDispatchChannel(e.target.value as TaskDispatchChannel)}
-                      disabled={dispatchBusy}
-                    >
-                      <option value="bitrix">Bitrix</option>
-                      <option value="telegram">Telegram</option>
-                    </select>
-                    <input
-                      type="text"
-                      placeholder="Ref externa (ticket / chat)"
-                      value={externalRef}
-                      onChange={(e) => setExternalRef(e.target.value)}
-                      disabled={dispatchBusy}
-                    />
-                    <button type="button" onClick={handleAssignTask} disabled={dispatchBusy || !hubClient}>
-                      Asignar
-                    </button>
-                  </div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
-                    <input
-                      type="text"
-                      placeholder="taskId activo"
-                      value={activeTaskId}
-                      onChange={(e) => setActiveTaskId(e.target.value)}
-                      disabled={dispatchBusy}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Agente destino"
-                      value={reassignTargetId}
-                      onChange={(e) => setReassignTargetId(e.target.value)}
-                      disabled={dispatchBusy}
-                    />
-                    <button type="button" onClick={handleReassignTask} disabled={dispatchBusy || !hubClient}>
-                      Reasignar
-                    </button>
-                    <button type="button" onClick={handleCancelTask} disabled={dispatchBusy || !hubClient}>
-                      Cancelar
-                    </button>
-                  </div>
-                  {dispatchNotice && <div className="exec-agent-meta" style={{ marginTop: 4 }}>{dispatchNotice}</div>}
+                <div className="exec-agent-dispatch" aria-label="Ficha viva y accion directa del agente">
+                  {(() => {
+                    const quotaPct = selectedAgent.weeklyQuota ? Math.min(100, Math.max(0, Math.round(selectedAgent.weeklyQuota.usageRatio * 100))) : null;
+                    const lastRun = sandboxRunsByAgent[selectedAgent.id] ?? null;
+                    const effectiveTaskId = (activeTaskId || selectedAgent.activeTask?.taskId || "").trim();
+                    return (
+                      <>
+                        <div className="exec-agent-livecard">
+                          <div className="exec-agent-livecard-top">
+                            <div className="exec-agent-livecard-badges">
+                              <span className="exec-agent-badge is-area">{selectedAgent.area}</span>
+                              <span className="exec-agent-badge is-state">{selectedAgent.status}</span>
+                              <span className="exec-agent-badge is-sim">Demo</span>
+                            </div>
+                            <span className="exec-agent-quota">
+                              {selectedAgent.tokensUsed.toLocaleString()} tok
+                              {selectedAgent.weeklyQuota ? ` / ${selectedAgent.weeklyQuota.limitTokens.toLocaleString()}` : ""}
+                            </span>
+                          </div>
+                          {quotaPct !== null && (
+                            <div className="exec-quota-bar" aria-hidden="true">
+                              <div className="exec-quota-bar-fill" style={{ width: `${quotaPct}%` }} />
+                            </div>
+                          )}
+                          <p className="exec-agent-task">
+                            {selectedAgent.activeTask
+                              ? `Activo (${selectedAgent.activeTask.channel}): ${selectedAgent.activeTask.state}${selectedAgent.activeTask.externalRef ? ` · ${selectedAgent.activeTask.externalRef}` : ""}`
+                              : `Ahora: ${selectedAgent.lastActivity}`}
+                          </p>
+                        </div>
+                        <div className="exec-dispatch-head">
+                          <span className="exec-dispatch-title">Direccion puntual</span>
+                          <div className="exec-dispatch-tabs" role="tablist" aria-label="Modo de agente">
+                            <button type="button" role="tab" aria-selected={panelMode === "assign"} className={panelMode === "assign" ? "is-active" : ""} onClick={() => { setPanelMode("assign"); setConfirmCancel(false); }}>Asignar</button>
+                            <button type="button" role="tab" aria-selected={panelMode === "sandbox"} className={panelMode === "sandbox" ? "is-active" : ""} onClick={() => { setPanelMode("sandbox"); setConfirmCancel(false); }}>Probar</button>
+                          </div>
+                        </div>
+                        {panelMode === "assign" ? (
+                          <>
+                            <div className="exec-dispatch-grid">
+                              <label className="exec-dispatch-field"><span>Canal</span><select value={dispatchChannel} onChange={(e) => setDispatchChannel(e.target.value as TaskDispatchChannel)} disabled={dispatchBusy}><option value="bitrix">Bitrix</option><option value="telegram">Telegram</option></select></label>
+                              <label className="exec-dispatch-field exec-dispatch-grow"><span>Referencia</span><input type="text" placeholder="Ticket, deal o chat ID" value={externalRef} onChange={(e) => setExternalRef(e.target.value)} disabled={dispatchBusy} /></label>
+                              <button type="button" className="exec-dispatch-primary" onClick={handleAssignTask} disabled={dispatchBusy || !hubClient}>{dispatchBusy ? "Enviando..." : "Asignar"}</button>
+                            </div>
+                            {effectiveTaskId && (
+                              <div className="exec-dispatch-grid" style={{ marginTop: 6 }}>
+                                <label className="exec-dispatch-field exec-dispatch-grow"><span>Reasignar a</span><input type="text" placeholder="Ej. agente-04" value={reassignTargetId} onChange={(e) => setReassignTargetId(e.target.value)} disabled={dispatchBusy} /></label>
+                                <div className="exec-dispatch-actions">
+                                  <button type="button" onClick={handleReassignTask} disabled={dispatchBusy || !hubClient}>Reasignar</button>
+                                  <button type="button" className={confirmCancel ? "exec-dispatch-danger" : ""} onClick={handleCancelTask} disabled={dispatchBusy || !hubClient}>{confirmCancel ? "¿Confirmar?" : "Cancelar"}</button>
+                                </div>
+                              </div>
+                            )}
+                            {dispatchStatus && (
+                              <div className="exec-dispatch-status">
+                                <span className={`exec-agent-badge is-${dispatchStatus.kind}`}>{dispatchStatus.label}</span>
+                                {dispatchStatus.keyHint && <span className="exec-agent-meta">idemp: {dispatchStatus.keyHint}</span>}
+                                {dispatchStatus.detail && <span className="exec-agent-meta" title={dispatchStatus.detail}>{dispatchStatus.detail}</span>}
+                                {dispatchStatus.kind === "err" && lastRetryAction && (
+                                  <button type="button" className="exec-dispatch-retry" disabled={dispatchBusy || !hubClient} onClick={() => { if (lastRetryAction === "assign") void handleAssignTask(); else if (lastRetryAction === "reassign") void handleReassignTask(); else void handleCancelTask(); }}>Reintentar</button>
+                                )}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <div className="exec-dispatch-grid">
+                              <label className="exec-dispatch-field"><span>Escenario</span><select value={sandboxPreset} onChange={(e) => setSandboxPreset(e.target.value as AgentSandboxPreset)}><option value="triage">Triaje</option><option value="followup">Seguimiento</option><option value="escalation">Escalamiento</option></select></label>
+                              <label className="exec-dispatch-field exec-dispatch-grow"><span>Caso puntual</span><input type="text" placeholder="Opcional · aislado" value={sandboxPrompt} onChange={(e) => setSandboxPrompt(e.target.value)} /></label>
+                              <button type="button" className="exec-dispatch-primary" onClick={handleRunIsolatedTest}>Probar agente</button>
+                            </div>
+                            {lastRun && (
+                              <div className="exec-dispatch-status">
+                                <span className="exec-agent-badge is-sim">Simulacion · {lastRun.route}</span>
+                                <span className="exec-agent-meta">{lastRun.totalTokens} tok ({lastRun.promptTokens}p/{lastRun.completionTokens}c) · {lastRun.latencyMs} ms · conf {Math.round(lastRun.confidence * 100)}% · {lastRun.executedAt}</span>
+                                <p className="exec-agent-task" style={{ width: "100%" }}>{lastRun.reply}</p>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               {(selectedAgent.weeklyQuota || selectedAgent.activeTask || selectedAgent.telemetryMeta) && (
                 <div className="exec-agent-telemetry" aria-label="Telemetria y cuota semanal">
