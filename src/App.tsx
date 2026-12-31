@@ -102,6 +102,7 @@ export default function App() {
       setPreview(data);
     } catch (err) {
       setErrorBanner(formatError(err));
+      setPreview((prev) => prev);
     } finally {
       setLoadingPreview(false);
     }
@@ -135,6 +136,7 @@ export default function App() {
       await loadPreview();
     } catch (err) {
       setErrorBanner(formatError(err));
+      setPreview((prev) => prev);
     } finally {
       setRunning(false);
     }

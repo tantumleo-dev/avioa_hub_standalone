@@ -1119,3 +1119,234 @@ html[data-theme="light"] .iso-area-chip.is-active:hover {
 .exec-agent-badge.is-err { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
 
 .exec-dispatch-retry { font-size: 0.75rem; padding: 2px 8px; border-radius: 6px; }
+
+/* === Avioa visual polish (roster, dispatch, hint & cloud) === */
+.exec-roster-grid .exec-dispatch-card button:disabled,
+.exec-roster-grid button[disabled].btn-assign,
+.exec-roster-grid button:disabled {
+  opacity: 1;
+  background: rgba(148, 163, 184, 0.22);
+  color: #475569;
+  border-color: rgba(100, 116, 139, 0.35);
+  cursor: not-allowed;
+}
+html[data-theme="dark"] .exec-roster-grid button:disabled {
+  background: rgba(51, 65, 85, 0.55);
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+.exec-roster-grid .exec-chat-hint,
+.exec-roster-grid [class*="hint"] {
+  background: transparent;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  color: #475569;
+  border-radius: 10px;
+}
+html[data-theme="dark"] .exec-roster-grid .exec-chat-hint,
+html[data-theme="dark"] .exec-roster-grid [class*="hint"] {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+.map-canvas,
+.office-map-wrap,
+.agent-map-stage,
+[data-map-canvas="true"] {
+  box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.exec-roster-item {
+  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+.exec-roster-item:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -14px rgba(15, 23, 42, 0.35);
+}
+
+/* === Avioa visual polish v2 (dispatch, chat-empty & cloud) === */
+.exec-dispatch-tabs button:disabled,
+.exec-dispatch-primary:disabled,
+.exec-agent-dispatch button:disabled {
+  opacity: 1;
+  background: rgba(148, 163, 184, 0.22);
+  color: #475569;
+  border-color: rgba(100, 116, 139, 0.35);
+  cursor: not-allowed;
+}
+html[data-theme="dark"] .exec-dispatch-tabs button:disabled,
+html[data-theme="dark"] .exec-dispatch-primary:disabled,
+html[data-theme="dark"] .exec-agent-dispatch button:disabled {
+  background: rgba(51, 65, 85, 0.58);
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.exec-chat-empty {
+  background: transparent;
+  border: 1px dashed rgba(148, 163, 184, 0.38);
+  color: #475569;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+html[data-theme="dark"] .exec-chat-empty {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+.map-canvas,
+.office-map-wrap,
+.agent-map-stage,
+[data-map-canvas="true"] {
+  box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.exec-roster-item {
+  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+.exec-roster-item:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -14px rgba(15, 23, 42, 0.35);
+}
+
+/* === Avioa cloud live card (from backup diff) === */
+@keyframes cloudFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.03); }
+}
+.exec-group-live-strip {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(15, 23, 42, 0.55);
+  margin-bottom: 10px;
+}
+.exec-group-live-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.78rem; align-items: center; }
+.exec-group-live-bar { height: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
+.exec-group-live-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #22c55e, #38bdf8); }
+.exec-live-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  background: radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.14), rgba(15, 23, 42, 0.72) 65%);
+  margin-bottom: 10px;
+}
+.exec-cloud-badge {
+  width: 54px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: radial-gradient(circle at 35% 25%, rgba(125, 211, 252, 0.24), rgba(15, 23, 42, 0.55));
+  border: 1px solid rgba(186, 230, 253, 0.28);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.18);
+  animation: cloudFloat 3.4s ease-in-out infinite;
+}
+.exec-cloud-badge.is-idle { animation-duration: 5.5s; opacity: 0.85; }
+.exec-cloud-svg { width: 46px; height: 34px; }
+.exec-live-body { flex: 1; min-width: 0; }
+.exec-live-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.exec-portal-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  border: 1px solid rgba(125, 211, 252, 0.3);
+}
+.exec-portal-dot { display: inline-block; width: 6px; height: 6px; border-radius: 999px; background: #38bdf8; margin-right: 5px; }
+.exec-live-action { font-size: 0.82rem; }
+.exec-live-metrics { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.74rem; opacity: 0.88; margin-top: 4px; }
+.exec-quota-inline { margin-top: 6px; }
+.exec-quota-inline-head { display: flex; justify-content: space-between; font-size: 0.72rem; opacity: 0.85; margin-bottom: 3px; }
+.exec-quota-track { height: 5px; border-radius: 999px; background: rgba(148, 163, 184, 0.22); overflow: hidden; }
+.exec-quota-fill { height: 100%; border-radius: 999px; background: #38bdf8; }
+.exec-quota-fill.is-warn { background: #f59e0b; }
+@media (prefers-reduced-motion: reduce) { .exec-cloud-badge { animation: none; } }
+
+/* === Avioa constant consumption animation === */
+@keyframes avioaStreamShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes avioaPortalPulse {
+  0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55); }
+  50% { transform: scale(1.25); opacity: 0.72; box-shadow: 0 0 0 5px rgba(56, 189, 248, 0); }
+}
+@keyframes avioaCloudGlow {
+  0%, 100% { box-shadow: 0 0 16px rgba(56, 189, 248, 0.22); }
+  50% { box-shadow: 0 0 26px rgba(56, 189, 248, 0.44); }
+}
+
+.exec-group-live-fill,
+.exec-quota-fill {
+  background-size: 200% 100%;
+  animation: avioaStreamShimmer 2.8s linear infinite;
+}
+.exec-portal-dot {
+  animation: avioaPortalPulse 1.6s ease-in-out infinite;
+}
+.exec-cloud-badge:not(.is-idle) {
+  animation: cloudFloat 3.2s ease-in-out infinite, avioaCloudGlow 2.4s ease-in-out infinite;
+}
+.exec-live-card.is-paused .exec-group-live-fill,
+.exec-live-card.is-paused .exec-quota-fill,
+.exec-live-card.is-paused .exec-portal-dot,
+.exec-live-card.is-paused .exec-cloud-badge {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .exec-group-live-fill,
+  .exec-quota-fill,
+  .exec-portal-dot,
+  .exec-cloud-badge {
+    animation: none;
+  }
+}
+
+/* === Avioa roster-items fit override === */
+.exec-roster-grid {
+  align-items: stretch !important;
+  min-height: 540px !important;
+}
+.exec-roster-list {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+.exec-roster-items {
+  flex: 1 1 auto !important;
+  max-height: min(68vh, 760px) !important;
+  min-height: 460px !important;
+  overflow-y: auto !important;
+  align-content: start !important;
+}
+.exec-roster-item {
+  min-height: 68px !important;
+}
+
+/* === Avioa token-budget-fill live stream === */
+.token-budget-fill {
+  background-image: linear-gradient(
+    90deg,
+    rgba(56, 189, 248, 0.85) 0%,
+    rgba(125, 211, 252, 1) 50%,
+    rgba(56, 189, 248, 0.85) 100%
+  );
+  background-size: 220% 100%;
+  animation: avioaStreamShimmer 2.6s linear infinite;
+  transition: width 0.55s ease;
+}
+.exec-telemetry-panel.is-paused .token-budget-fill,
+.exec-roster-drawer.is-paused .token-budget-fill {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .token-budget-fill {
+    animation: none;
+  }
+}

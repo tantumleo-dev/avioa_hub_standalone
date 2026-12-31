@@ -289,7 +289,7 @@ export function buildFiftyAgentDirectory(
 }
 
 const STANDBY_PLAYBOOK: Record<string, string> = {
-  "Recepci\u00f3n": "Valido entradas y normalizo el contexto inicial antes de enrutar.",
+  "Recepci\u00f3n": "Reviso solicitudes de viaje, cotizaciones iniciales y disponibilidad para orientar al pasajero sin demoras.",
   "Ruteo": "Eval\u00fao prioridad, latencia y disponibilidad de modelos para asignar el turno.",
   "Riesgos": "Reviso acciones sensibles, confirmaciones requeridas y pol\u00edticas de contenci\u00f3n.",
   "Finanzas": "Vigilo presupuestos, topes de tokens y desviaciones de costo por corrida.",
