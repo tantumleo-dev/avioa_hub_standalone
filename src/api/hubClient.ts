@@ -47,6 +47,16 @@ export interface TaskDispatchResponse {
   assignedAgentId?: string;
 }
 
+export interface HubHealthResponse {
+  ok: boolean;
+  status: number;
+  latencyMs: number;
+}
+
+export interface HubClientOptions {
+  timeoutMs?: number;
+}
+
 export function buildDispatchIdempotencyKey(
   action: "assign" | "reassign" | "cancel",
   scopeKey: string,
@@ -55,36 +65,85 @@ export function buildDispatchIdempotencyKey(
   return `avioa:${action}:${cleanScope}`;
 }
 
-export function createHubClient(baseUrl = 'http://127.0.0.1:3000') {
-  const normalizedBase = baseUrl.replace(/\/+$/, '');
+function resolveDefaultTimeoutMs(): number {
+  const raw = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_TIMEOUT_MS;
+  const parsed = raw ? Number(raw) : NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 8000;
+}
+
+export function createHubClient(baseUrl = '', options: HubClientOptions = {}) {
+  const normalizedBase = baseUrl.trim().replace(/\/+$/, '');
+  const timeoutMs = options.timeoutMs ?? resolveDefaultTimeoutMs();
 
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(`${normalizedBase}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init?.headers ?? {}),
-      },
-    });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    const url = normalizedBase ? `${normalizedBase}${path}` : path;
 
-    if (!res.ok) {
-      let payload: ApiErrorPayload | undefined;
-      try {
-        payload = (await res.json()) as ApiErrorPayload;
-      } catch {
-        // Respuesta sin cuerpo JSON (p. ej. 429 vacío)
+    try {
+      const res = await fetch(url, {
+        ...init,
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(init?.headers ?? {}),
+        },
+      });
+
+      if (!res.ok) {
+        let payload: ApiErrorPayload | undefined;
+        try {
+          payload = (await res.json()) as ApiErrorPayload;
+        } catch {
+          // Respuesta sin cuerpo JSON (p. ej. 429 vacio)
+        }
+        throw new HubApiError(
+          res.status,
+          payload?.message ?? `Error HTTP ${res.status} en ${path}`,
+          payload,
+        );
       }
-      throw new HubApiError(
-        res.status,
-        payload?.message ?? `Error HTTP ${res.status} en ${path}`,
-        payload,
-      );
-    }
 
-    return (await res.json()) as T;
+      return (await res.json()) as T;
+    } catch (err) {
+      if (err instanceof HubApiError) {
+        throw err;
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new HubApiError(408, `Tiempo de espera agotado (${timeoutMs}ms) en ${path}`);
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
 
   return {
+    async health(): Promise<HubHealthResponse> {
+      const started = performance.now();
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+      const url = normalizedBase ? `${normalizedBase}/health` : '/health';
+
+      try {
+        const res = await fetch(url, { method: 'GET', signal: controller.signal });
+        const latencyMs = Math.round(performance.now() - started);
+        if (!res.ok) {
+          throw new HubApiError(res.status, `Error HTTP ${res.status} en /health`);
+        }
+        return { ok: true, status: res.status, latencyMs };
+      } catch (err) {
+        if (err instanceof HubApiError) {
+          throw err;
+        }
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          throw new HubApiError(408, `Tiempo de espera agotado (${timeoutMs}ms) en /health`);
+        }
+        throw err;
+      } finally {
+        window.clearTimeout(timer);
+      }
+    },
     getPreview(entryAgentId = 'router', maxSteps = 6): Promise<PreviewResponse> {
       const qs = new URLSearchParams({
         entryAgentId,

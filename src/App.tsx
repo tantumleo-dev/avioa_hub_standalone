@@ -55,8 +55,35 @@ function summarizeRunStatus(status?: string): { label: string; detail: string } 
 }
 
 export default function App() {
-  const [baseUrl, setBaseUrl] = useState('');
+  const [baseUrl, setBaseUrl] = useState<string>(() => {
+    const envUrl = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL?.trim();
+    return envUrl ?? '';
+  });
   const client = useMemo(() => createHubClient(baseUrl), [baseUrl]);
+  const [hubHealth, setHubHealth] = useState<'checking' | 'connected' | 'degraded'>('checking');
+  const [hubLatencyMs, setHubLatencyMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setHubHealth('checking');
+
+    client
+      .health()
+      .then((res) => {
+        if (cancelled) return;
+        setHubHealth(res.ok ? 'connected' : 'degraded');
+        setHubLatencyMs(res.latencyMs);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setHubHealth('degraded');
+        setHubLatencyMs(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
 
   const [viewMode, setViewMode] = useState<'iso' | 'console'>('iso');
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -277,7 +304,14 @@ export default function App() {
               onChange={(e) => setBaseUrl(e.target.value)}
             />
           </label>
-        </div>
+                  <span className="badge" data-status={hubHealth} translate="no">
+            {hubHealth === 'connected'
+              ? `Hub OK${hubLatencyMs !== null ? ` · ${hubLatencyMs}ms` : ''}`
+              : hubHealth === 'checking'
+                ? 'Verificando hub...'
+                : 'Hub en contingencia'}
+          </span>
+</div>
       )}
 
       {(running || loadingPreview) && (
